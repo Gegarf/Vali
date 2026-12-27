@@ -1,6 +1,25 @@
+<div align="center">
+
 # Vali
 
-Portail privé de relecture et de validation PDF par **DahDah Studio**. Un compte administrateur gère les projets et partage des liens privés révocables. Les clients annotent les PDF et les valident. Le studio peut ensuite clôturer la relecture et télécharger les PDF annotés.
+**Portail privé de relecture et de validation PDF**<br>
+Par DahDah Studio
+
+![Version 1.0.1, Linux amd64 et arm64, Docker Compose](docs/vali-badges.svg)
+
+[Installation](#installation) · [Utilisation et maintenance](#utilisation-et-maintenance) · [Développement](#développement) · [Changelog](CHANGELOG.md)
+
+<img src="docs/vali-relecture.png" alt="Vali affiche un plan PDF, des repères numérotés et la discussion entre le studio et le client." width="1080">
+
+<sub>Relecture d’un plan de démonstration dans l’espace studio.</sub>
+
+</div>
+
+---
+
+- 🔗 **Partager** un projet par lien privé révocable.
+- 📌 **Annoter** le PDF avec des repères et une discussion.
+- ✅ **Valider** le document puis télécharger le PDF annoté.
 
 ## Installation
 
