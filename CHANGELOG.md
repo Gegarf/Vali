@@ -2,6 +2,10 @@
 
 ## Non publié
 
+- Aperçu du zoom pendant le pincement avec maintien du point visé, et boutons adaptés aux fenêtres étroites.
+
+## 1.0.4 — Sécurité et confort de relecture
+
 - Limite de 15 tentatives de connexion administrateur par IP, avec prise en charge explicite des proxys de confiance.
 - Zoom proportionnel avec Ctrl + molette, appliqué au relâchement pour le pincement. Les flèches laissent défiler les pages larges et la visionneuse affiche la progression du chargement du PDF.
 - Recherche de projets insensible aux accents et à la casse, et favicon Vali local.

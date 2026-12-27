@@ -14,6 +14,37 @@ const browser = await chromium.launch({
   headless: true,
   args: ["--no-sandbox"],
 });
+const narrowWidths = [320, 360, 560, 820];
+
+async function checkNarrowLayout(page, width, name, selectors) {
+  const overflow = await page.evaluate((selectors) => {
+    if (document.documentElement.scrollWidth > innerWidth) return "page";
+    return selectors.find((selector) => {
+      const el = document.querySelector(selector);
+      return el && el.scrollWidth > el.clientWidth + 1;
+    });
+  }, selectors);
+  assert.equal(overflow, undefined, `${name} à ${width} px`);
+  if (process.env.VALI_LAYOUT_SCREENSHOTS)
+    await page.screenshot({
+      path: `${process.env.TEST_ARTIFACTS}/${name}-${width}.png`,
+    });
+}
+
+async function waitForFittedPDF(page) {
+  await page.waitForFunction(() => {
+    const area = document.querySelector("#canvasArea");
+    const padding = getComputedStyle(area);
+    const available =
+      area.clientWidth -
+      parseFloat(padding.paddingLeft) -
+      parseFloat(padding.paddingRight);
+    return (
+      Math.abs(area.querySelector(".canvas-wrap").offsetWidth - available) <= 1
+    );
+  });
+}
+
 try {
   const a = await browser.newPage({ viewport: { width: 1440, height: 950 } });
   a.on("pageerror", (e) => console.error("UI erreur:", e.message));
@@ -58,6 +89,23 @@ try {
   await a
     .getByRole("heading", { name: "Projet navigateur", exact: true })
     .waitFor();
+  for (const width of narrowWidths) {
+    await a.setViewportSize({ width, height: 900 });
+    await checkNarrowLayout(a, width, "projet", [
+      ".page-head",
+      ".section-head",
+    ]);
+    if (width <= 560) {
+      const actions = await a
+        .locator(".page-head .btn")
+        .evaluateAll((buttons) =>
+          buttons.map((btn) => btn.getBoundingClientRect().toJSON()),
+        );
+      assert.ok(actions.every((action) => action.height >= 44));
+      assert.equal(actions[0].top, actions[1].top);
+    }
+  }
+  await a.setViewportSize({ width: 1440, height: 950 });
   if (await a.locator("dialog[open]").count())
     throw Error("Le lien s’affiche à la création du projet");
   await a.getByRole("button", { name: "Voir le lien de partage" }).click();
@@ -461,28 +509,90 @@ try {
   await c.setViewportSize({ width: 768, height: 1024 });
   await c.locator("#documentPicker").waitFor();
   await checkViewerLayout();
+  for (const width of narrowWidths) {
+    await c.setViewportSize({ width, height: 900 });
+    await waitForFittedPDF(c);
+    await checkNarrowLayout(c, width, "visionneuse", [
+      ".toolbar",
+      ".viewer-head",
+      ".comment-head",
+    ]);
+    for (const button of await c.locator(".toolbar .btn").all()) {
+      const box = await button.boundingBox();
+      assert.ok(box.width >= 36);
+      assert.equal(box.width, box.height);
+    }
+  }
   await c.setViewportSize({ width: 390, height: 844 });
   const pinchArea = c.locator("#canvasArea");
-  await pinchArea.evaluate((area) => {
-    const touches = (distance) =>
-      [0, distance].map(
-        (clientX, identifier) =>
-          new Touch({ identifier, target: area, clientX, clientY: 100 }),
-      );
-    for (const [type, fingers] of [
-      ["touchstart", touches(50)],
-      ["touchmove", touches(100)],
-    ]) {
-      area.dispatchEvent(
-        new TouchEvent(type, { touches: fingers, cancelable: true }),
-      );
-    }
+  await waitForFittedPDF(c);
+  const pinch = await pinchArea.evaluate((area) => {
+    const wrap = area.querySelector(".canvas-wrap");
+    const bounds = wrap.getBoundingClientRect();
+    const x = bounds.left + bounds.width * 0.45;
+    const y = bounds.top + bounds.height * 0.3;
+    const event = (type, distance = 0, dx = 0, dy = 0) => {
+      const touches = distance
+        ? [-distance / 2, distance / 2].map(
+            (offset, identifier) =>
+              new Touch({
+                identifier,
+                target: area,
+                clientX: x + dx + offset,
+                clientY: y + dy,
+              }),
+          )
+        : [];
+      area.dispatchEvent(new TouchEvent(type, { touches, cancelable: true }));
+    };
+    const zoom = () => document.querySelector("#zoomVal").textContent;
+    event("touchstart", 40);
+    event("touchmove", 180);
+    const max = zoom();
+    event("touchmove", 10);
+    const min = zoom();
+    event("touchcancel");
+    const cancelled = !wrap.style.transform && zoom() === "100 %";
+    event("touchstart", 40);
+    event("touchend");
+    const unchanged = !wrap.style.transform && zoom() === "100 %";
+    event("touchstart", 40);
+    event("touchmove", 80, 8, 7);
+    const preview = wrap.getBoundingClientRect();
+    const size = zoom();
+    wrap.dataset.pinchPreview = "true";
+    return {
+      max,
+      min,
+      cancelled,
+      unchanged,
+      size,
+      widthRatio: preview.width / bounds.width,
+      x: x + 8,
+      y: y + 7,
+      previewX: preview.left + preview.width * 0.45,
+      previewY: preview.top + preview.height * 0.3,
+    };
   });
-  assert.equal(await c.locator("#zoomVal").textContent(), "100 %");
-  await pinchArea.dispatchEvent("touchend", { touches: [] });
-  await c.waitForFunction(
-    () => document.querySelector("#zoomVal")?.textContent === "200 %",
-  );
+  assert.equal(pinch.max, "400 %");
+  assert.equal(pinch.min, "50 %");
+  assert.ok(pinch.cancelled && pinch.unchanged);
+  assert.equal(pinch.size, "200 %");
+  assert.equal(pinch.widthRatio, 2);
+  assert.ok(Math.abs(pinch.x - pinch.previewX) < 1);
+  assert.ok(Math.abs(pinch.y - pinch.previewY) < 1);
+  if (process.env.VALI_LAYOUT_SCREENSHOTS)
+    await c.screenshot({ path: `${process.env.TEST_ARTIFACTS}/pincement.png` });
+  const keptPreview = await pinchArea.evaluate((area) => {
+    const wrap = area.querySelector("[data-pinch-preview]");
+    area.dispatchEvent(new TouchEvent("touchend", { touches: [] }));
+    return wrap?.isConnected && !!wrap.style.transform;
+  });
+  assert.ok(keptPreview);
+  await c.locator("[data-pinch-preview]").waitFor({ state: "detached" });
+  const finalPage = await pinchArea.locator(".canvas-wrap").boundingBox();
+  assert.ok(Math.abs(finalPage.x + finalPage.width * 0.45 - pinch.x) < 2);
+  assert.ok(Math.abs(finalPage.y + finalPage.height * 0.3 - pinch.y) < 2);
   await c.getByRole("button", { name: "Ajuster à la largeur" }).click();
   await c.waitForFunction(
     () => document.querySelector("#zoomVal")?.textContent === "100 %",
@@ -766,6 +876,26 @@ try {
     .waitFor();
   await nav.getByRole("button", { name: "Paramètres", exact: true }).click();
   await a.getByRole("button", { name: "Modèles d’e-mails" }).click();
+  await a.locator(".dialog-foot").scrollIntoViewIfNeeded();
+  for (const width of narrowWidths) {
+    await a.setViewportSize({ width, height: 900 });
+    await checkNarrowLayout(a, width, "dialogue", [
+      "dialog",
+      ".dialog-body",
+      ".dialog-foot",
+    ]);
+    const buttons = await a
+      .locator(".dialog-foot .btn")
+      .evaluateAll((items) =>
+        items.map((button) => button.getBoundingClientRect().toJSON()),
+      );
+    assert.ok(buttons.every((button) => button.width >= 120));
+    if (width <= 560) {
+      assert.ok(buttons.every((button) => button.height >= 44));
+      assert.equal(buttons[0].top, buttons[1].top);
+    }
+  }
+  await a.setViewportSize({ width: 1440, height: 950 });
   for (const name of ["document_body", "reminder_body"]) {
     assert.equal(
       await a

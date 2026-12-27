@@ -147,6 +147,11 @@ dialog{border-radius:2px;border-color:#e6ded5;box-shadow:0 20px 80px #02020222}d
 .settings-block .details{min-width:0;margin:0;overflow-wrap:anywhere}
 .settings-block .row>h2{min-width:0}
 .settings-block .btn{max-width:100%;white-space:normal;text-align:center}
+.dialog-foot,.dialog-body .row:has(>.btn){flex-wrap:wrap}
+dialog .btn:not(.icon){min-width:120px;max-width:100%;white-space:normal;text-align:center}
+dialog .btn,.page-head .btn,.section-head .btn{overflow-wrap:anywhere}
+.page-head,.page-head>.row,.section-head,.section-head>.row:has(>.btn){flex-wrap:wrap}
+.page-head>div:first-child{min-width:0;overflow-wrap:anywhere}
 .settings-actions{display:flex;flex-wrap:wrap;gap:10px}
 @media(max-width:560px){
   .settings-block .details{padding:16px}
@@ -162,8 +167,6 @@ dialog{border-radius:2px;border-color:#e6ded5;box-shadow:0 20px 80px #02020222}d
   body:has(.settings-block) .dialog-body .form label{min-width:0}
   body:has(.settings-block) .dialog-body .form input:not([type=checkbox]),body:has(.settings-block) .dialog-body .form textarea,body:has(.settings-block) .dialog-body .form select{font-size:16px;min-width:0;min-height:44px}
   body:has(.settings-block) .dialog-body .form input[type=checkbox]{width:20px;height:20px;flex:none}
-  body:has(.settings-block) .dialog-foot{flex-wrap:wrap}
-  body:has(.settings-block) .dialog-foot .btn{flex:1 1 100%;white-space:normal;min-height:44px}
 }
 
 .settings-block{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch}
@@ -193,8 +196,27 @@ dialog{border-radius:2px;border-color:#e6ded5;box-shadow:0 20px 80px #02020222}d
 @media(max-width:820px){
   .document-picker{display:flex;align-items:center;gap:10px;padding:6px 12px;background:white;border-bottom:1px solid var(--line);flex:none}
   .document-picker select{flex:1;min-width:0;min-height:36px;border:1px solid var(--line);border-radius:2px;background:white;color:var(--ink);font:inherit;font-size:16px}
+  .btn.small,.decision-box .btn,.filter{min-height:36px}
+  .btn.icon,.toolbar .btn{flex:none;width:36px;height:36px;min-width:36px;min-height:36px}
+  .toolbar .zoom-text{display:inline;white-space:nowrap;font-variant-numeric:tabular-nums}
 }
 @media(max-width:560px){
+  .dialog-body{padding-inline:16px}
+  .dialog-head h2{min-width:0;overflow-wrap:anywhere}
+  .page-head>.row:has(>.btn),.section-head>.row:has(>.btn){width:100%;align-items:stretch}
+  .dialog-body .row:has(>.btn){align-items:stretch}
+  .page-head>.btn:not(.icon){align-self:stretch}
+  .dialog-foot>.btn:not(.icon),.dialog-body .row>.btn:not(.icon),
+  .page-head .row>.btn:not(.icon),.section-head .row>.btn:not(.icon){
+    flex:1 1 120px;
+    white-space:normal;
+    text-align:center;
+  }
+  .page-head .row>.btn:not(.icon){flex-basis:calc((100% - 12px) / 2)}
+  dialog .btn:not(.icon),.page-head .btn:not(.icon),.section-head .btn:not(.icon){min-height:44px}
+  body:has(.settings-block) .dialog-head .btn.icon{width:44px;height:44px}
+  .toolbar input{width:30px}
+  .toolbar .pager{padding-inline:3px}
   .doc-row{display:grid;grid-template-columns:auto minmax(0,1fr) repeat(2,auto)}
   .doc-info{grid-column:2/-1}
   .doc-status{grid-column:2}

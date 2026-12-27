@@ -97,9 +97,12 @@ function saveReadingPreferences() {
 }
 
 let renderedWidth = 0;
+let renderedZoom = 1;
 let stopWatchingWidth: (() => void) | null = null;
+let clearPinchPreview: (() => void) | null = null;
 
 function closePDF() {
+  clearPinchPreview?.();
   stopWatchingWidth?.();
   stopWatchingWidth = null;
   renderedWidth = 0;
@@ -304,6 +307,14 @@ function showRenderError(e: unknown) {
     toast("Erreur d’affichage de la page.");
 }
 
+function clampZoom(zoom: number) {
+  return Math.max(0.5, Math.min(4, zoom));
+}
+
+function showZoom(zoom: number) {
+  $("#zoomVal").textContent = Math.round(zoom * 100) + " %";
+}
+
 function bindZoomGestures(area: HTMLElement) {
   area.addEventListener(
     "wheel",
@@ -319,34 +330,118 @@ function bindZoomGestures(area: HTMLElement) {
     { passive: false },
   );
 
-  let pinch: { startDistance: number; distance: number; zoom: number } | null =
-    null;
-  const changePinch = (e: TouchEvent) => {
-    if (e.touches.length !== 2 || !state.pdf) {
-      pinch = null;
+  const measurePinch = (e: TouchEvent) => {
+    const [first, second] = [e.touches[0], e.touches[1]];
+    return {
+      x: (first.clientX + second.clientX) / 2,
+      y: (first.clientY + second.clientY) / 2,
+      distance: Math.hypot(
+        first.clientX - second.clientX,
+        first.clientY - second.clientY,
+      ),
+    };
+  };
+  let pinch: {
+    wrap: HTMLElement;
+    start: ReturnType<typeof measurePinch>;
+    center: ReturnType<typeof measurePinch>;
+    scrollLeft: number;
+    scrollTop: number;
+    anchorX: number;
+    anchorY: number;
+    zoom: number;
+    previewZoom: number;
+  } | null = null;
+  area.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.touches.length > 2 && pinch) clearPinchPreview?.();
+      if (
+        e.touches.length !== 2 ||
+        clearPinchPreview ||
+        !state.pdf ||
+        dialog.open
+      )
+        return;
+      const wrap = area.querySelector<HTMLElement>(".canvas-wrap");
+      if (
+        !wrap ||
+        Number(wrap.dataset.page) !== state.page ||
+        renderedZoom !== state.zoom
+      )
+        return;
+      const start = measurePinch(e);
+      if (!start.distance) return;
+      e.preventDefault();
+      const bounds = wrap.getBoundingClientRect();
+      const anchorX = (start.x - bounds.left) / bounds.width;
+      const anchorY = (start.y - bounds.top) / bounds.height;
+      pinch = {
+        wrap,
+        start,
+        center: start,
+        anchorX,
+        anchorY,
+        scrollLeft: area.scrollLeft,
+        scrollTop: area.scrollTop,
+        zoom: state.zoom,
+        previewZoom: state.zoom,
+      };
+      wrap.style.transformOrigin = `${anchorX * 100}% ${anchorY * 100}%`;
+      clearPinchPreview = () => {
+        pinch = null;
+        clearPinchPreview = null;
+        wrap.style.removeProperty("transform");
+        wrap.style.removeProperty("transform-origin");
+        if (area.isConnected) showZoom(state.zoom);
+      };
+    },
+    { passive: false },
+  );
+  area.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault();
+      const center = measurePinch(e);
+      pinch.center = center;
+      pinch.previewZoom = clampZoom(
+        (pinch.zoom * center.distance) / pinch.start.distance,
+      );
+      const x = center.x - pinch.start.x + area.scrollLeft - pinch.scrollLeft;
+      const y = center.y - pinch.start.y + area.scrollTop - pinch.scrollTop;
+      pinch.wrap.style.transform = `translate(${x}px, ${y}px) scale(${pinch.previewZoom / pinch.zoom})`;
+      showZoom(pinch.previewZoom);
+    },
+    { passive: false },
+  );
+  area.addEventListener("touchend", (e) => {
+    if (!pinch || !clearPinchPreview || e.touches.length >= 2) return;
+    const { anchorX, anchorY, center, previewZoom, zoom } = pinch;
+    const clear = clearPinchPreview;
+    pinch = null;
+    if (previewZoom === zoom) {
+      clear();
       return;
     }
-    const [first, second] = [e.touches[0], e.touches[1]];
-    const distance = Math.hypot(
-      first.clientX - second.clientX,
-      first.clientY - second.clientY,
-    );
-    e.preventDefault();
-    if (!distance) return;
-    if (!pinch && e.type === "touchstart")
-      pinch = { startDistance: distance, distance, zoom: state.zoom };
-    if (pinch) pinch.distance = distance;
-  };
-  area.addEventListener("touchstart", changePinch, { passive: false });
-  area.addEventListener("touchmove", changePinch, { passive: false });
-  area.addEventListener("touchend", (e) => {
-    if (!pinch || e.touches.length >= 2) return;
-    const zoom = (pinch.zoom * pinch.distance) / pinch.startDistance;
-    pinch = null;
-    setZoom(zoom).catch(showRenderError);
+    setZoom(previewZoom, (wrap) => {
+      const bounds = wrap.getBoundingClientRect();
+      area.scrollLeft += bounds.left + anchorX * bounds.width - center.x;
+      area.scrollTop += bounds.top + anchorY * bounds.height - center.y;
+    })
+      .catch((error) => {
+        if (clearPinchPreview === clear) {
+          state.zoom = zoom;
+          saveReadingPreferences();
+        }
+        showRenderError(error);
+      })
+      .finally(() => {
+        if (clearPinchPreview === clear) clear();
+      });
   });
   area.addEventListener("touchcancel", () => {
-    pinch = null;
+    if (pinch) clearPinchPreview?.();
   });
 }
 
@@ -485,8 +580,9 @@ function clearComposer() {
   state.draft = null;
 }
 
-async function renderPage() {
+async function renderPage(positionPage?: (wrap: HTMLElement) => void) {
   if (!state.pdf || state.view !== "viewer") return;
+  if (!positionPage) clearPinchPreview?.();
   let seq = ++state.renderToken;
   try {
     state.renderTask?.cancel();
@@ -502,6 +598,7 @@ async function renderPage() {
   }
   if (seq !== state.renderToken || !area.isConnected) return;
   const layoutWidth = area.offsetWidth;
+  const zoom = state.zoom;
   let natural = page.getViewport({ scale: 1 });
   const padding = getComputedStyle(area);
   const available = Math.max(
@@ -510,7 +607,7 @@ async function renderPage() {
       parseFloat(padding.paddingLeft) -
       parseFloat(padding.paddingRight),
   );
-  let displayScale = Math.min(available / natural.width, 1.8) * state.zoom;
+  let displayScale = Math.min(available / natural.width, 1.8) * zoom;
   let viewport = page.getViewport({ scale: displayScale });
   const ratio = Math.min(
     devicePixelRatio || 1,
@@ -580,9 +677,11 @@ async function renderPage() {
   if (seq !== state.renderToken || !area.isConnected) return;
   area.replaceChildren(wrap);
   renderedWidth = layoutWidth;
+  renderedZoom = zoom;
+  positionPage?.(wrap);
   renderPins();
   $("#pageInput").value = String(state.page);
-  $("#zoomVal").textContent = Math.round(state.zoom * 100) + " %";
+  showZoom(zoom);
   let prev = $('[data-action="prev-page"]'),
     next = $('[data-action="next-page"]');
   (prev as HTMLButtonElement).disabled = state.page === 1;
@@ -602,12 +701,16 @@ async function goPage(n: number) {
   await renderPage();
 }
 
-async function setZoom(zoom: number) {
-  zoom = Math.max(0.5, Math.min(4, zoom));
+async function setZoom(
+  zoom: number,
+  positionPage?: (wrap: HTMLElement) => void,
+) {
+  zoom = clampZoom(zoom);
+  if (!positionPage) clearPinchPreview?.();
   if (state.zoom === zoom) return;
   state.zoom = zoom;
   saveReadingPreferences();
-  await renderPage();
+  await renderPage(positionPage);
 }
 
 function renderPins() {
