@@ -411,6 +411,9 @@ try {
     .getByRole("button", { name: "Envoyer et verrouiller", exact: true })
     .click();
   await a.locator("#commentBody").waitFor({ state: "hidden" });
+  await a.setViewportSize({ width: 390, height: 700 });
+  assert.equal(await a.locator(".compact-review").count(), 0);
+  await a.setViewportSize({ width: 1440, height: 950 });
   // Dépôt individuel, aperçu client sans changement de session, prévisualisation d'e-mail.
   await a.getByRole("button", { name: "Retour au projet" }).click();
   for (const name of ["Détail A", "Détail B"]) {
@@ -433,7 +436,7 @@ try {
   const projectURL = a.url();
   assert.match(new URL(projectURL).pathname, /^\/projets\/\d+$/);
   assert.match(await a.title(), /^Projet navigateur — /);
-  await a.setViewportSize({ width: 390, height: 844 });
+  await a.setViewportSize({ width: 390, height: 700 });
   const detailA = a.locator(".doc-row").filter({ hasText: "Détail A" });
   await detailA.getByText("À valider", { exact: true }).waitFor();
   await detailA.click();
@@ -444,17 +447,74 @@ try {
   await a.reload();
   await a.locator("canvas.page-canvas").waitFor();
   assert.equal(a.url(), documentURL);
+  const commenter = a.getByRole("button", { name: "Commenter", exact: true });
+  const draft = a.locator("#commentBody");
+  const validate = a.getByRole("button", { name: "Valider et verrouiller" });
+  const annotatedPDF = a.getByRole("link", { name: "PDF annoté" });
+  await draft.waitFor({ state: "hidden" });
+  const [toggleBox, validateBox, pdfBox, listBox] = await Promise.all(
+    [commenter, validate, annotatedPDF, a.locator(".comment-list")].map((el) =>
+      el.boundingBox(),
+    ),
+  );
+  assert.ok([toggleBox, validateBox, pdfBox].every((box) => box?.height >= 36));
+  assert.equal(validateBox.y, pdfBox.y);
+  assert.ok(validateBox.x + validateBox.width <= pdfBox.x);
+  assert.ok(listBox.height > 100);
+  console.log(
+    `Discussion administrateur à 390 × 700 px : ${listBox.height} px`,
+  );
+  await a.setViewportSize({ width: 561, height: 700 });
+  await draft.waitFor({ state: "visible" });
+  assert.equal(await commenter.count(), 0);
+  await a.setViewportSize({ width: 390, height: 700 });
+  await commenter.click();
+  assert.ok(await draft.evaluate((el) => el === document.activeElement));
   assert.equal(
-    await a
-      .locator("#commentBody")
-      .evaluate((el) => getComputedStyle(el).fontSize),
+    await draft.evaluate((el) => getComputedStyle(el).fontSize),
     "16px",
   );
+  await a.locator(".compose").getByRole("button", { name: "Annuler" }).click();
+  await commenter.waitFor();
+  await a.locator("canvas.page-canvas").click({ position: { x: 30, y: 30 } });
+  await a.getByText("Remarque · page 1", { exact: true }).waitFor();
+  await a.waitForFunction(() => document.activeElement?.id === "commentBody");
+  await draft.fill("\nBrouillon mobile");
+  await a.getByRole("button", { name: "Cette page" }).click();
+  await a.locator('[data-action="next-page"]').click();
+  await a.locator('.canvas-wrap[data-page="2"]').waitFor();
+  await a.waitForResponse((response) =>
+    response.url().endsWith("/api/reviews/pending"),
+  );
+  assert.ok(await draft.isVisible());
+  assert.equal(await draft.inputValue(), "\nBrouillon mobile");
+  const commentURL = `**/api${new URL(documentURL).pathname}/comments`;
+  await a.route(commentURL, (route) =>
+    route.fulfill({ status: 500, json: { error: "Échec d’envoi simulé." } }),
+  );
+  const sendComment = a.getByRole("button", { name: "Envoyer", exact: true });
+  await sendComment.click();
+  await a.getByText("Échec d’envoi simulé.", { exact: true }).waitFor();
+  assert.equal(await draft.inputValue(), "\nBrouillon mobile");
+  await a.unroute(commentURL);
+  await sendComment.click();
+  const mobileComment = a
+    .locator(".comment-card")
+    .filter({ hasText: "Brouillon mobile" });
+  await mobileComment.waitFor();
+  await commenter.waitFor();
+  await mobileComment.getByRole("button", { name: "Modifier" }).click();
+  assert.equal(await draft.inputValue(), "Brouillon mobile");
+  assert.ok(await draft.evaluate((el) => el === document.activeElement));
+  a.once("dialog", (dialog) => dialog.accept());
+  await a.getByRole("button", { name: "Annuler la remarque" }).click();
+  await commenter.waitFor();
+  await commenter.click();
   await a.locator("#documentPicker").selectOption({ label: "Détail B" });
   await a.locator(".viewer-title h3").filter({ hasText: "Détail B" }).waitFor();
   const nextDocumentURL = a.url();
-  const draft = a.locator("#commentBody");
-  await draft.click();
+  await draft.waitFor({ state: "hidden" });
+  await commenter.click();
   await draft.fill("Brouillon de navigation");
   const cancelBack = a
     .waitForEvent("dialog", { timeout: 5000 })
@@ -493,15 +553,18 @@ try {
       .count()
   )
     throw Error("Phase vide visible");
+  await preview.setViewportSize({ width: 390, height: 700 });
   await preview.locator(".doc-row").filter({ hasText: "Détail A" }).click();
   await preview.locator("canvas.page-canvas").waitFor();
   if (
     (await preview.locator("#commentBody").count()) ||
+    (await preview.locator(".compact-review").count()) ||
     (await preview
       .getByRole("button", { name: "Valider la relecture" })
       .count())
   )
     throw Error("L’aperçu permet de modifier la relecture");
+  await preview.setViewportSize({ width: 1440, height: 950 });
   await preview.getByRole("link", { name: "Retour à l’accueil" }).click();
   await preview.getByRole("heading", { name: "Documents partagés" }).waitFor();
   await preview.close();

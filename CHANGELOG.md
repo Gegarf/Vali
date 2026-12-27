@@ -7,6 +7,7 @@
 - Actualisation automatique suspendue lorsque l’onglet est masqué et déclenchée immédiatement à son retour au premier plan.
 - Désactivation des sourcemaps dans la compilation de l’interface.
 - Marge supérieure stabilisée sur les pages courtes jusqu’à 560 px de largeur.
+- Plus de place pour la discussion dans le visionneur administrateur sur mobile, avec une saisie repliable et des actions de relecture sur une ligne.
 
 ## 1.0.5 — Confort tactile et notifications
 

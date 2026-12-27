@@ -99,6 +99,7 @@ function saveReadingPreferences() {
 
 let renderedWidth = 0;
 let renderedZoom = 1;
+let composerOpen = false;
 let stopWatchingWidth: (() => void) | null = null;
 let clearPinchPreview: (() => void) | null = null;
 
@@ -118,6 +119,7 @@ function closePDF() {
   state.pdf = null;
   state.doc = null;
   state.draft = null;
+  composerOpen = false;
   state.selected = null;
 }
 
@@ -565,7 +567,8 @@ function canWrite() {
 }
 
 function unsent() {
-  return !!$("#commentBody")?.value.trim();
+  const text = $("#commentBody")?.value;
+  return !!(compactComposerOnMobile() ? text : text?.trim());
 }
 
 window.addEventListener("beforeunload", (e) => {
@@ -579,6 +582,48 @@ function clearComposer() {
   const body = $("#commentBody");
   if (body) body.value = "";
   state.draft = null;
+  composerOpen = false;
+}
+
+function compactComposerOnMobile() {
+  return (
+    !!$(".comment-pane.compact-review") &&
+    matchMedia("(max-width: 560px)").matches
+  );
+}
+
+function openComposer() {
+  composerOpen = true;
+  renderComments();
+  $("#commentBody")?.focus();
+}
+
+function cancelComposer() {
+  const mobile = compactComposerOnMobile();
+  if (
+    mobile &&
+    unsent() &&
+    !confirm("Annuler et abandonner le commentaire en cours ?")
+  )
+    return;
+  clearComposer();
+  renderPins();
+  renderComments();
+  if (mobile) $(".compose-toggle")?.focus({ preventScroll: true });
+}
+
+function setCommentSending(sending: boolean) {
+  const body = $("#commentBody");
+  if (body) body.disabled = sending;
+  const actions = document.querySelectorAll<HTMLButtonElement>(
+    '[data-action="send-comment"], [data-action="finish-review"]',
+  );
+  for (const button of actions) button.disabled = sending;
+  const cancel = document.querySelector<HTMLButtonElement>(
+    '.compact-review [data-action="cancel-draft"]',
+  );
+  if (cancel && (!sending || compactComposerOnMobile()))
+    cancel.disabled = sending;
 }
 
 async function renderPage(positionPage?: (wrap: HTMLElement) => void) {
@@ -754,7 +799,10 @@ function renderComments() {
   if (!pane) return;
   const d = state.doc!;
   const writable = canWrite();
+  const compact = writable && isAdmin() && !d.locked;
   const oldText = $("#commentBody")?.value || "";
+  const sending = compactComposerOnMobile() && !!$("#commentBody:disabled");
+  pane.classList.toggle("compact-review", compact);
   const oldList = $(".comment-list");
   const oldScroll = oldList?.scrollTop || 0;
   const atBottom =
@@ -861,8 +909,17 @@ function renderComments() {
             : "Votre retour a été envoyé à " + es(studioName) + ".") +
         "</span></div>") +
     "</div>" +
+    (compact
+      ? btn(
+          "open-composer",
+          "Commenter",
+          "message",
+          "compose-toggle",
+          `aria-controls="commentComposer" aria-expanded="${composerOpen || !!state.draft || !!oldText}"`,
+        )
+      : "") +
     (writable && (isAdmin() || state.draft)
-      ? '<div class="compose"><div class="spread"><strong>' +
+      ? '<div class="compose" id="commentComposer"><div class="spread"><strong>' +
         (state.draft?.editId
           ? "Modifier la remarque"
           : state.draft?.page
@@ -877,10 +934,10 @@ function renderComments() {
               "icon",
               'aria-label="Annuler la remarque"',
             )
-          : "") +
-        '</div><textarea id="commentBody" maxlength="6000" placeholder="Écrivez votre commentaire…" aria-label="Votre commentaire">' +
-        es(oldText) +
-        '</textarea><div class="spread">' +
+          : compact
+            ? btn("cancel-draft", "Annuler", "", "small compose-cancel")
+            : "") +
+        '</div><textarea id="commentBody" maxlength="6000" placeholder="Écrivez votre commentaire…" aria-label="Votre commentaire"></textarea><div class="spread">' +
         "<small>" +
         (state.draft?.page
           ? "Repère sur le PDF"
@@ -900,6 +957,9 @@ function renderComments() {
         ? '<div class="compose"><small>Cliquez sur le PDF pour ajouter une remarque.</small></div>'
         : "") +
     decisionPanel(d, writable);
+  const body = $("#commentBody");
+  if (body) body.value = oldText;
+  if (sending) setCommentSending(true);
   const list = $(".comment-list");
   list.scrollTop = atBottom ? list.scrollHeight : oldScroll;
 }
@@ -1083,17 +1143,20 @@ async function documentEdit(id: number) {
 }
 
 export {
+  cancelComposer,
   canWrite,
   clearComposer,
   closePDF,
+  compactComposerOnMobile,
   decisionModal,
   documentEdit,
   goPage,
+  openComposer,
   openDoc,
   reloadDoc,
   renderComments,
-  renderPins,
   selectComment,
+  setCommentSending,
   setZoom,
   unsent,
 };

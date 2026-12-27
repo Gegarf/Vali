@@ -4,7 +4,12 @@
 
 **Portail privé de relecture et de validation PDF**
 
-![Version 1.0.5, Linux amd64 et arm64, Docker Compose](docs/vali-badges.svg)
+[![Dernière version publiée](https://img.shields.io/github/v/release/Gegarf/Vali?style=flat-square&color=a1732c&logo=github&label=version)](https://github.com/Gegarf/Vali/releases/latest)
+[![État de l’intégration continue sur main](https://img.shields.io/github/actions/workflow/status/Gegarf/Vali/ci.yml?branch=main&style=flat-square&logo=githubactions&label=CI&labelColor=a1732c)](https://github.com/Gegarf/Vali/actions/workflows/ci.yml?query=branch%3Amain)
+[![Image Docker ghcr.io/gegarf/vali](https://img.shields.io/badge/Docker-ghcr.io%2Fgegarf%2Fvali-a1732c?style=flat-square&logo=docker)](https://github.com/Gegarf/Vali/pkgs/container/vali)
+![Plateformes prises en charge : Linux amd64 et arm64](https://img.shields.io/badge/Linux-amd64%20%7C%20arm64-a1732c?style=flat-square&logo=linux)
+![Version de Go déclarée dans go.mod](https://img.shields.io/github/go-mod/go-version/Gegarf/Vali?style=flat-square&color=a1732c&logo=go)
+![Langage de l’interface : TypeScript](https://img.shields.io/badge/Langage-TypeScript-a1732c?style=flat-square&logo=typescript)
 
 [Installation](#installation) · [Utilisation et maintenance](#utilisation-et-maintenance) · [Changelog](CHANGELOG.md)
 

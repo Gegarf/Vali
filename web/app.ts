@@ -45,17 +45,20 @@ import {
 } from "./core";
 import type { Auth, Created, Project, Settings } from "./types";
 import {
+  cancelComposer,
   canWrite,
   clearComposer,
   closePDF,
+  compactComposerOnMobile,
   decisionModal,
   documentEdit,
   goPage,
+  openComposer,
   openDoc,
   reloadDoc,
   renderComments,
-  renderPins,
   selectComment,
+  setCommentSending,
   setZoom,
   unsent,
 } from "./viewer";
@@ -405,6 +408,9 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
     case "select-comment":
       await selectComment(id);
       break;
+    case "open-composer":
+      openComposer();
+      break;
     case "edit-comment": {
       if (!canWrite() || state.draft) break;
       const c = state.doc!.comments.find((c) => c.id === id && c.mine);
@@ -425,9 +431,7 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
       }
       break;
     case "cancel-draft":
-      clearComposer();
-      renderPins();
-      renderComments();
+      cancelComposer();
       break;
     case "send-comment": {
       const text = $("#commentBody").value.trim();
@@ -435,12 +439,8 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
         toast("Écrivez votre remarque.", "error");
         break;
       }
-      el.disabled = true;
-      $("#commentBody").disabled = true;
-      const reviewButton = document.querySelector<HTMLButtonElement>(
-        '[data-action="finish-review"]',
-      );
-      if (reviewButton) reviewButton.disabled = true;
+      const pane = $("#commentPane");
+      setCommentSending(true);
       try {
         const draft = state.draft;
         let commentId: number;
@@ -457,16 +457,16 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
           );
           commentId = created.id;
         }
+        if (!pane.isConnected) break;
         clearComposer();
         state.filter = "all";
+        if (compactComposerOnMobile()) renderComments();
         await reloadDoc(true);
+        if (!pane.isConnected) break;
         await selectComment(commentId);
         toast("Remarque enregistrée.");
-      } catch (e) {
-        el.disabled = false;
-        if ($("#commentBody")) $("#commentBody").disabled = false;
-        if (reviewButton) reviewButton.disabled = false;
-        throw e;
+      } finally {
+        if (pane.isConnected) setCommentSending(false);
       }
       break;
     }
