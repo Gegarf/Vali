@@ -145,6 +145,7 @@ export interface State {
   selected: number | null;
   draft: (Pin & { editId?: number }) | null;
   view: string;
+  navigationToken: number;
   renderToken: number;
   renderTask: RenderTask | null;
 }

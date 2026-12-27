@@ -32,12 +32,15 @@ import {
   field,
   isAdmin,
   previewProject,
+  previewURL,
   previewing,
   setSessionEnded,
   state,
   toast,
-  themeButton,
-  toggleTheme,
+  setPageTitle,
+  historyPositionChanged,
+  showURL,
+  restoreHistoryPosition,
 } from "./core";
 import type { Auth, Created, Project, Settings } from "./types";
 import {
@@ -50,12 +53,10 @@ import {
   openDoc,
   reloadDoc,
   renderComments,
-  renderPage,
   renderPins,
   selectComment,
   setZoom,
   unsent,
-  updateCommentDivider,
 } from "./viewer";
 import {
   about,
@@ -73,10 +74,10 @@ import {
 function loginPage(initial = false) {
   void refreshReviewAlerts();
   state.view = "login";
+  setPageTitle();
   if (clientPage()) {
     app.innerHTML =
       '<div class="login login-client">' +
-      themeButton() +
       '<div class="login-left">' +
       brand() +
       '<section class="login-form"><div class="eyebrow">Votre espace projet</div><h1>Accès au projet</h1><p>Votre lien a été révoqué ou votre session est terminée. Ouvrez votre lien privé reçu par e-mail ou demandez-en un nouveau à ' +
@@ -86,7 +87,6 @@ function loginPage(initial = false) {
   }
   app.innerHTML =
     '<div class="login">' +
-    themeButton() +
     '<div class="login-left">' +
     brand() +
     '<section class="login-form"><div class="eyebrow">' +
@@ -138,7 +138,6 @@ function identitySetupPage() {
   state.view = "setup-identity";
   app.innerHTML =
     '<div class="login">' +
-    themeButton() +
     '<div class="login-left">' +
     brand() +
     '<section class="login-form"><div class="eyebrow">Configuration initiale</div>' +
@@ -183,39 +182,73 @@ function identitySetupPage() {
 }
 
 async function start() {
+  const navigation = ++state.navigationToken;
   if (clientPage()) {
     if (
       (state.auth?.role !== "client" && !previewing()) ||
       new URLSearchParams(location.search).has("access")
     ) {
       state.auth = null;
+      closePDF();
       loginPage();
       return;
     }
     const p = await api<Project>(
-      "/projects/" + (previewing() ? previewProject : state.auth!.project_id),
+      "/projects/" + (previewing() ? previewProject() : state.auth!.project_id),
     );
-    state.project = p;
+    if (navigation !== state.navigationToken) return;
     const doc = Number(new URLSearchParams(location.search).get("document"));
     if (doc && p.phases.some((f) => f.documents.some((d) => d.id === doc)))
       await openDoc(doc);
-    else renderProject();
+    else {
+      closePDF();
+      state.project = p;
+      const url = previewURL("/projet");
+      if (doc) history.replaceState(history.state, "", url);
+      showURL(url);
+      renderProject();
+    }
   } else if (isAdmin()) {
     const identity = await api<Settings>("/settings");
+    if (navigation !== state.navigationToken) return;
     setPortalName(identity.portal_name);
     setStudioName(identity.studio_name);
     if (!identity.portal_name || !identity.studio_name) {
       identitySetupPage();
       return;
     }
-    document.title = identity.portal_name + " — " + identity.studio_name;
-    await dashboard();
+    await openAdminView();
     void refreshReviewAlerts();
   } else {
     state.auth = null;
     const setup = await api<{ required: boolean }>("/setup");
-    loginPage(setup.required);
+    if (navigation === state.navigationToken) loginPage(setup.required);
   }
+}
+
+async function openAdminView() {
+  const match = location.pathname.match(/^\/(projets|documents)\/([1-9]\d*)$/);
+  const id = Number(match?.[2]);
+  try {
+    if (Number.isSafeInteger(id) && id > 0) {
+      if (match?.[1] === "projets") await openProject(id);
+      else await openDoc(id);
+    } else if (location.pathname === "/parametres") await settings();
+    else if (location.pathname === "/a-propos") await about();
+    else await dashboard();
+  } catch (e) {
+    const status = (e as { status?: number }).status;
+    if (status !== 404 && status !== 403) throw e;
+    history.replaceState(history.state, "", "/");
+    await dashboard();
+    toast((e as Error).message);
+  }
+}
+
+function confirmNavigation() {
+  return (
+    !unsent() || confirm("Quitter et abandonner les remarques non envoyées ?")
+  );
 }
 
 async function action(el: HTMLElement & { disabled?: boolean }) {
@@ -223,14 +256,16 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
   if (
     [
       "open-doc",
+      "open-project",
+      "settings",
+      "about",
       "open-alert-doc",
       "back-project",
       "client-home",
       "logout",
       "dashboard",
     ].includes(el.dataset.action || "") &&
-    unsent() &&
-    !confirm("Quitter et abandonner les remarques non envoyées ?")
+    !confirmNavigation()
   )
     return;
   switch (el.dataset.action) {
@@ -244,9 +279,6 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
     case "dashboard":
       await dashboard();
       break;
-    case "toggle-theme":
-      toggleTheme();
-      break;
     case "about":
       await about();
       break;
@@ -255,12 +287,12 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
       break;
     case "client-home":
       await openProject(
-        previewing() ? previewProject : state.auth!.project_id!,
+        previewing() ? previewProject() : state.auth!.project_id!,
       );
       break;
     case "logout":
       await api("/logout", "POST", {});
-      endSession();
+      endSession(true);
       break;
     case "new-project":
       await newProject();
@@ -446,6 +478,32 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
   }
 }
 
+function reportError(e: unknown) {
+  if ((e as { status?: number }).status === 401) endSession();
+  toast((e as Error).message);
+}
+
+window.addEventListener("popstate", () => {
+  if (!historyPositionChanged()) return;
+  if (
+    history.state?.valiPosition !== undefined &&
+    !confirmNavigation() &&
+    restoreHistoryPosition()
+  )
+    return;
+  if (dialog.open) dialog.close();
+  start().catch(reportError);
+});
+
+document.addEventListener("change", (e) => {
+  const select = e.target as HTMLSelectElement;
+  if (select.id !== "documentPicker" || !state.doc) return;
+  const id = Number(select.value);
+  select.value = String(state.doc.id);
+  if (id !== state.doc.id && confirmNavigation())
+    openDoc(id).catch(reportError);
+});
+
 setSessionEnded(() => {
   closePDF();
   loginPage();
@@ -458,12 +516,7 @@ document.addEventListener("click", (e) => {
   if (!el || el.disabled) return;
   e.preventDefault();
   e.stopPropagation();
-  action(el).catch((e) => {
-    if ((e as { status?: number }).status === 401) {
-      endSession();
-    }
-    toast((e as Error).message);
-  });
+  action(el).catch(reportError);
 });
 
 document.addEventListener("keydown", (e) => {
@@ -473,18 +526,23 @@ document.addEventListener("keydown", (e) => {
   ) {
     e.preventDefault();
     (e.target as HTMLElement).click();
+  } else if (
+    !e.defaultPrevented &&
+    !e.altKey &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.shiftKey &&
+    state.view === "viewer" &&
+    state.doc &&
+    !dialog.open &&
+    !(e.target as HTMLElement).closest(
+      "input, textarea, select, [contenteditable], [role=separator]",
+    ) &&
+    (e.key === "ArrowLeft" || e.key === "ArrowRight")
+  ) {
+    e.preventDefault();
+    goPage(state.page + (e.key === "ArrowLeft" ? -1 : 1)).catch(reportError);
   }
-});
-
-let resizeTimer: ReturnType<typeof setTimeout>;
-
-window.addEventListener("resize", () => {
-  updateCommentDivider();
-  clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => {
-    if (state.view === "viewer")
-      renderPage().catch((e) => toast((e as Error).message));
-  }, 150);
 });
 
 let refreshing = false;
@@ -492,9 +550,10 @@ setInterval(async () => {
   if (refreshing || !state.auth || state.view === "setup-identity") return;
   refreshing = true;
   const session = state.auth;
+  const navigation = state.navigationToken;
   try {
     await refreshReviewAlerts();
-    if (session !== state.auth) return;
+    if (session !== state.auth || navigation !== state.navigationToken) return;
     else if (
       state.view === "viewer" &&
       !state.draft &&
@@ -507,7 +566,7 @@ setInterval(async () => {
     else if (state.view === "project" || state.view === "dashboard")
       await refreshProjectView();
   } catch (e) {
-    if (session !== state.auth) return;
+    if (session !== state.auth || navigation !== state.navigationToken) return;
     const status = (e as { status?: number }).status;
     if (status === 401) {
       endSession();

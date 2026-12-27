@@ -24,8 +24,8 @@ import (
 	"time"
 )
 
-// Version is set by the release build (go build -ldflags '-X main.version=1.0.2').
-var version = "1.0.2"
+// Version is set by the release build (go build -ldflags '-X main.version=1.0.3').
+var version = "1.0.3"
 
 //go:embed all:dist/web
 var webFiles embed.FS
@@ -170,6 +170,10 @@ func (a *App) handler() http.Handler {
 	}
 	m.HandleFunc("GET /{$}", serveIndex)
 	m.HandleFunc("GET /projet", serveIndex)
+	m.HandleFunc("GET /projets/{id}", serveIndex)
+	m.HandleFunc("GET /documents/{id}", serveIndex)
+	m.HandleFunc("GET /parametres", serveIndex)
+	m.HandleFunc("GET /a-propos", serveIndex)
 	m.HandleFunc("GET /r/{token}", a.redeemClientLink)
 	assets := http.FileServer(http.FS(web))
 	m.HandleFunc("GET /assets/", func(w http.ResponseWriter, r *http.Request) {

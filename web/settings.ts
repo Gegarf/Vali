@@ -40,7 +40,9 @@ function storagePanel(storage: StorageUsage | null) {
       ? "< 0,01"
       : format.format(fraction * 100);
   return (
-    '<section class="details"><h2>Stockage</h2>' +
+    '<section class="details"><div class="row">' +
+    icon("download") +
+    '<h2>Stockage</h2></div><div class="rule"></div>' +
     (storage
       ? '<div class="storage-summary"><strong>' +
         format.format(storage.data_bytes / 1e6) +
@@ -57,7 +59,9 @@ function storagePanel(storage: StorageUsage | null) {
 
 function aboutPanel(s: Settings) {
   return (
-    '<section class="details settings-about"><h2>Version</h2>' +
+    '<section class="details"><div class="row">' +
+    icon("info") +
+    '<h2>Version</h2></div><div class="rule"></div>' +
     '<div class="version-summary"><div><small>Version installée</small><strong>v' +
     es(s.version) +
     '</strong></div><span class="pill" id="versionStatus" aria-live="polite">Vérification…</span></div>' +
@@ -130,7 +134,7 @@ function importDataModal() {
         throw Error(result.error || "Échec de l’import.");
       }
       dialog.close();
-      endSession();
+      endSession(true);
       toast("Données importées. Reconnectez-vous.");
     },
   );
@@ -169,7 +173,7 @@ function changeAdminPassword() {
         password: f.get("password"),
         confirm_password: f.get("confirm_password"),
       });
-      endSession();
+      endSession(true);
       toast("Mot de passe administrateur modifié. Reconnectez-vous.");
     },
   );
@@ -205,7 +209,7 @@ async function emailTemplatesModal() {
 }
 
 async function notifyModal(id: number) {
-  const token = state.renderToken;
+  const token = state.navigationToken;
   const endpoint = "/documents/" + id + "/email-preview";
   type MailPreview = {
     subject: string;
@@ -214,7 +218,7 @@ async function notifyModal(id: number) {
     email: string;
   };
   const initial = await api<MailPreview>(endpoint);
-  if (token !== state.renderToken) return;
+  if (token !== state.navigationToken) return;
   const previewHTML = (mail: MailPreview) =>
     "<strong>" +
     es(mail.subject) +
@@ -268,14 +272,14 @@ async function notifyModal(id: number) {
 }
 
 async function about() {
-  closePDF();
-  const token = state.renderToken;
+  const token = ++state.navigationToken;
   versionCheck ??= requestVersion();
   const [settings, storage] = await Promise.all([
     api<Settings>("/settings"),
     api<StorageUsage>("/settings/storage").catch(() => null),
   ]);
-  if (token !== state.renderToken) return;
+  if (token !== state.navigationToken) return;
+  closePDF();
   shell(
     '<div class="page-head"><h1>À propos de Vali</h1></div><div class="settings-block">' +
       aboutPanel(settings) +
@@ -288,14 +292,13 @@ async function about() {
 }
 
 async function settings() {
-  closePDF();
-  const token = state.renderToken;
+  const token = ++state.navigationToken;
   versionCheck = requestVersion();
   const s = await api<Settings>("/settings");
-  if (token !== state.renderToken) return;
+  if (token !== state.navigationToken) return;
+  closePDF();
   setPortalName(s.portal_name);
   setStudioName(s.studio_name);
-  document.title = portalName + " — " + studioName;
   shell(
     '<div class="page-head"><div><h1>Paramètres</h1><p>Configuration de votre portail ' +
       es(portalName) +

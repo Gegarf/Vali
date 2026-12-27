@@ -1,11 +1,10 @@
-import type { Doc, PdfJs, PdfLoadingTask, Project } from "./types";
+import type { Doc, PdfJs, PdfLoadingTask, PdfPage, Project } from "./types";
 import {
   $,
   api,
   app,
   brand,
   btn,
-  clientPage,
   date,
   dialog,
   es,
@@ -21,7 +20,8 @@ import {
   studioName,
   textarea,
   toast,
-  themeButton,
+  setPageTitle,
+  showURL,
 } from "./core";
 import { openProject, refreshReviewAlerts } from "./projects";
 
@@ -95,7 +95,14 @@ function saveReadingPreferences() {
   } catch {}
 }
 
+let renderedWidth = 0;
+let stopWatchingWidth: (() => void) | null = null;
+
 function closePDF() {
+  stopWatchingWidth?.();
+  stopWatchingWidth = null;
+  renderedWidth = 0;
+  state.navigationToken++;
   state.renderToken++;
   try {
     state.renderTask?.cancel();
@@ -110,19 +117,22 @@ function closePDF() {
 }
 
 async function openDoc(id: number) {
+  const navigation = ++state.navigationToken;
+  const doc = await api<Doc>("/documents/" + id);
+  if (navigation !== state.navigationToken) return;
+  const project = await api<Project>("/projects/" + doc.project_id);
+  if (navigation !== state.navigationToken) return;
   closePDF();
   const token = state.renderToken;
-  const doc = await api<Doc>("/documents/" + id);
-  if (token !== state.renderToken) return;
-  const project = await api<Project>("/projects/" + doc.project_id);
-  if (token !== state.renderToken) return;
   state.doc = doc;
   state.project = project;
   restoreReadingPreferences(doc);
   state.filter = "all";
   state.view = "viewer";
-  if (!isAdmin() && clientPage())
-    history.replaceState(null, "", previewURL("/projet?document=" + id));
+  showURL(
+    isAdmin() ? "/documents/" + id : previewURL("/projet?document=" + id),
+  );
+  setPageTitle(doc.name);
   renderViewer();
   const docId = doc.id;
   const canvasArea = $("#canvasArea");
@@ -218,16 +228,109 @@ function viewerHead() {
     pill(d.decisions[0]?.status || "review") +
     (previewing() ? '<span class="pill">Aperçu client</span>' : "") +
     (d.locked ? pill("locked") : "") +
-    themeButton() +
     "</div>"
   );
+}
+
+function documentPicker() {
+  const options = state
+    .project!.phases.filter((phase) => phase.documents.length)
+    .map(
+      (phase) =>
+        '<optgroup label="' +
+        es(phase.name) +
+        '">' +
+        phase.documents
+          .map(
+            (doc) =>
+              '<option value="' +
+              doc.id +
+              '"' +
+              (doc.id === state.doc!.id ? " selected" : "") +
+              ">" +
+              es(doc.name) +
+              "</option>",
+          )
+          .join("") +
+        "</optgroup>",
+    )
+    .join("");
+  return (
+    '<label class="document-picker"><span>Document</span><select id="documentPicker">' +
+    options +
+    "</select></label>"
+  );
+}
+
+function watchViewerWidth(area: HTMLElement) {
+  let width = area.offsetWidth;
+  let timer: ReturnType<typeof setTimeout>;
+  const observer = new ResizeObserver(() => {
+    if (width === area.offsetWidth) return;
+    width = area.offsetWidth;
+    updateCommentDivider();
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (area.isConnected && area.offsetWidth !== renderedWidth)
+        renderPage().catch(showRenderError);
+    }, 150);
+  });
+  observer.observe(area, { box: "border-box" });
+  stopWatchingWidth = () => {
+    clearTimeout(timer);
+    observer.disconnect();
+  };
+}
+
+function showRenderError(e: unknown) {
+  if ((e as Error).name !== "RenderingCancelledException")
+    toast("Erreur d’affichage de la page.");
+}
+
+function bindZoomGestures(area: HTMLElement) {
+  area.addEventListener(
+    "wheel",
+    (e) => {
+      if (!e.ctrlKey || !e.deltaY || !state.pdf || dialog.open) return;
+      e.preventDefault();
+      setZoom(state.zoom - Math.sign(e.deltaY) * 0.25).catch(showRenderError);
+    },
+    { passive: false },
+  );
+
+  let pinch: { distance: number; zoom: number } | null = null;
+  const changePinch = (e: TouchEvent) => {
+    if (e.touches.length !== 2 || !state.pdf) {
+      pinch = null;
+      return;
+    }
+    const [first, second] = [e.touches[0], e.touches[1]];
+    const distance = Math.hypot(
+      first.clientX - second.clientX,
+      first.clientY - second.clientY,
+    );
+    e.preventDefault();
+    if (!distance) return;
+    pinch ??= { distance, zoom: state.zoom };
+    setZoom((pinch.zoom * distance) / pinch.distance).catch(showRenderError);
+  };
+  area.addEventListener("touchstart", changePinch, { passive: false });
+  area.addEventListener("touchmove", changePinch, { passive: false });
+  area.addEventListener("touchend", () => {
+    pinch = null;
+  });
+  area.addEventListener("touchcancel", () => {
+    pinch = null;
+  });
 }
 
 function renderViewer() {
   app.innerHTML =
     '<div class="viewer"><header id="viewerHead" class="viewer-head">' +
     viewerHead() +
-    '</header><div class="viewer-layout"><aside class="viewer-side">' +
+    "</header>" +
+    documentPicker() +
+    '<div class="viewer-layout"><aside class="viewer-side">' +
     viewerSidebar() +
     '</aside><section class="viewer-center"><div class="toolbar"><div class="row">' +
     btn("prev-page", "", "left", "icon", 'aria-label="Page précédente"') +
@@ -254,9 +357,12 @@ function renderViewer() {
     ) +
     '</div></div><div id="canvasArea" class="canvas-area"><div class="loading">Chargement du document…</div></div></section><div id="commentDivider" class="comment-divider" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="commentPane" aria-label="Redimensionner la colonne de discussion" title="Glisser pour ajuster la largeur"></div><aside class="comment-pane" id="commentPane"></aside></div></div>';
   $("#pageInput").onchange = (e) =>
-    goPage(Number((e.target as HTMLInputElement).value));
+    goPage(Number((e.target as HTMLInputElement).value)).catch(showRenderError);
   renderComments();
   bindCommentDivider();
+  const area = $("#canvasArea");
+  watchViewerWidth(area);
+  bindZoomGestures(area);
 }
 
 function maxCommentWidth() {
@@ -297,7 +403,6 @@ function bindCommentDivider() {
         JSON.stringify({ width: commentWidth }),
       );
     } catch {}
-    renderPage().catch((e) => toast((e as Error).message));
   };
   divider.onpointerdown = (e) => {
     if (e.button !== 0 || !e.isPrimary) return;
@@ -359,29 +464,49 @@ async function renderPage() {
     state.renderTask?.cancel();
   } catch {}
   let area = $("#canvasArea");
-  let page = await state.pdf.getPage(state.page);
+  const pageNumber = state.page;
+  let page: PdfPage;
+  try {
+    page = await state.pdf.getPage(pageNumber);
+  } catch (e) {
+    if (seq === state.renderToken) throw e;
+    return;
+  }
   if (seq !== state.renderToken || !area.isConnected) return;
+  const layoutWidth = area.offsetWidth;
   let natural = page.getViewport({ scale: 1 });
-  let available = Math.max(180, area.clientWidth - 48);
+  const padding = getComputedStyle(area);
+  const available = Math.max(
+    180,
+    area.clientWidth -
+      parseFloat(padding.paddingLeft) -
+      parseFloat(padding.paddingRight),
+  );
   let displayScale = Math.min(available / natural.width, 1.8) * state.zoom;
   let viewport = page.getViewport({ scale: displayScale });
-  let ratio = Math.min(devicePixelRatio || 1, 2);
+  const ratio = Math.min(
+    devicePixelRatio || 1,
+    2,
+    Math.sqrt(16_000_000 / (viewport.width * viewport.height)),
+    4096 / Math.max(viewport.width, viewport.height),
+  );
   let width = Math.ceil(viewport.width),
     height = Math.ceil(viewport.height);
   let wrap = document.createElement("div");
   wrap.className = "canvas-wrap" + (!canWrite() ? " readonly" : "");
+  wrap.dataset.page = String(pageNumber);
   wrap.style.width = width + "px";
   wrap.style.height = height + "px";
   let canvas = document.createElement("canvas");
   canvas.className = "page-canvas";
-  canvas.width = Math.ceil(width * ratio);
-  canvas.height = Math.ceil(height * ratio);
+  canvas.width = Math.max(1, Math.floor(viewport.width * ratio));
+  canvas.height = Math.max(1, Math.floor(viewport.height * ratio));
   canvas.style.width = width + "px";
   canvas.style.height = height + "px";
-  canvas.setAttribute("aria-label", "Page " + state.page + " du document PDF");
+  canvas.setAttribute("aria-label", "Page " + pageNumber + " du document PDF");
   wrap.append(canvas);
-  area.replaceChildren(wrap);
   canvas.onclick = (e) => {
+    if (state.page !== pageNumber) return;
     if (!canWrite()) {
       toast("Ce document n’est plus ouvert à la relecture.");
       return;
@@ -401,24 +526,33 @@ async function renderPage() {
     renderComments();
     setTimeout(() => $("#commentBody")?.focus(), 20);
   };
-  renderPins();
-  let task = page.render({
-    canvasContext: canvas.getContext("2d")!,
+  const context = canvas.getContext("2d");
+  if (!context) throw Error("Canevas indisponible.");
+  const task = page.render({
+    canvasContext: context,
     viewport,
-    transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
+    transform: [
+      canvas.width / viewport.width,
+      0,
+      0,
+      canvas.height / viewport.height,
+      0,
+      0,
+    ],
   });
   state.renderTask = task;
   try {
     await task.promise;
   } catch (e) {
-    if (
-      (e as Error).name !== "RenderingCancelledException" &&
-      seq === state.renderToken
-    )
-      toast("Erreur d’affichage de la page.");
+    if (seq === state.renderToken) throw e;
+    return;
+  } finally {
+    if (state.renderTask === task) state.renderTask = null;
   }
-  if (state.renderTask === task) state.renderTask = null;
-  if (seq !== state.renderToken) return;
+  if (seq !== state.renderToken || !area.isConnected) return;
+  area.replaceChildren(wrap);
+  renderedWidth = layoutWidth;
+  renderPins();
   $("#pageInput").value = String(state.page);
   $("#zoomVal").textContent = Math.round(state.zoom * 100) + " %";
   let prev = $('[data-action="prev-page"]'),
@@ -441,16 +575,19 @@ async function goPage(n: number) {
 }
 
 async function setZoom(zoom: number) {
-  state.zoom = Math.max(0.5, Math.min(4, zoom));
+  zoom = Math.max(0.5, Math.min(4, zoom));
+  if (state.zoom === zoom) return;
+  state.zoom = zoom;
   saveReadingPreferences();
   await renderPage();
 }
 
 function renderPins() {
   let wrap = $(".canvas-wrap");
-  if (!wrap) return;
+  if (!wrap || !state.doc) return;
+  const page = Number(wrap.dataset.page);
   wrap.querySelectorAll(".pin").forEach((el) => el.remove());
-  for (let c of state.doc!.comments.filter((c) => c.page === state.page)) {
+  for (let c of state.doc.comments.filter((c) => c.page === page)) {
     let b = document.createElement("button");
     b.className = "pin" + (state.selected === c.id ? " active" : "");
     b.style.left = c.x * 100 + "%";
@@ -462,7 +599,7 @@ function renderPins() {
     b.setAttribute("aria-label", b.title);
     wrap.append(b);
   }
-  if (state.draft?.page === state.page && !state.draft.editId) {
+  if (state.draft?.page === page && !state.draft.editId) {
     let b = document.createElement("span");
     b.className = "pin draft";
     b.style.left = state.draft.x * 100 + "%";
@@ -656,10 +793,12 @@ async function reloadDoc(force = false) {
     return;
   if (!force && JSON.stringify(updated) === JSON.stringify(state.doc)) return;
   state.doc = updated;
+  setPageTitle(updated.name);
   const projectDoc = state.project?.phases
     .flatMap((f) => f.documents)
     .find((d) => d.id === id);
   if (projectDoc) {
+    projectDoc.name = updated.name;
     projectDoc.status = updated.decisions[0]?.status || "review";
     projectDoc.locked = updated.locked;
     projectDoc.comments = updated.comments.length;
@@ -667,6 +806,10 @@ async function reloadDoc(force = false) {
   if (!canWrite()) state.draft = null;
   $("#viewerHead").innerHTML = viewerHead();
   $(".viewer-side").innerHTML = viewerSidebar();
+  const picker = document.querySelector<HTMLSelectElement>("#documentPicker");
+  const option = picker?.selectedOptions[0];
+  if (option && option.textContent !== updated.name)
+    option.textContent = updated.name;
   $(".canvas-wrap")?.classList.toggle("readonly", !canWrite());
   renderPins();
   renderComments();
@@ -795,10 +938,8 @@ export {
   openDoc,
   reloadDoc,
   renderComments,
-  renderPage,
   renderPins,
   selectComment,
   setZoom,
   unsent,
-  updateCommentDivider,
 };

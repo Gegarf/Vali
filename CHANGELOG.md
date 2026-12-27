@@ -1,5 +1,13 @@
 # Historique
 
+## 1.0.3 — Lecture PDF et navigation mobile
+
+- Rendu des pages PDF avant affichage, résolution du canevas plafonnée et recalcul à la largeur utile.
+- Changement de page au clavier et zoom avec Ctrl + molette ou par pincement.
+- Statuts visibles dans la liste des documents sur téléphone, sélecteur de document dans la visionneuse sur mobile et tablette, et champ de commentaire à 16 px.
+- Adresses directes, historique du navigateur et titres d’onglet contextualisés pour les projets et documents.
+- Mode sombre retiré et présentation d’« À propos de Vali » harmonisée avec les paramètres.
+
 ## 1.0.2 — Navigation et mode sombre
 
 - Accès direct à « À propos de » depuis la navigation latérale de l’administration.

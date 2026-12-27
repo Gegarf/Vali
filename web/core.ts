@@ -45,6 +45,7 @@ const state: State = {
   selected: null,
   draft: null,
   view: "dashboard",
+  navigationToken: 0,
   renderToken: 0,
   renderTask: null,
 };
@@ -53,7 +54,8 @@ let sessionEnded = () => {};
 function setSessionEnded(handler: () => void) {
   sessionEnded = handler;
 }
-function endSession() {
+function endSession(returnHome = false) {
+  if (returnHome && isAdmin()) history.replaceState(history.state, "", "/");
   if (dialog.open) dialog.close();
   dialog.replaceChildren();
   state.auth = null;
@@ -62,16 +64,17 @@ function endSession() {
   sessionEnded();
 }
 
-const previewProject =
-  Number(new URLSearchParams(location.search).get("preview")) || 0;
+function previewProject() {
+  return Number(new URLSearchParams(location.search).get("preview")) || 0;
+}
 
 function previewing() {
-  return previewProject > 0 && state.auth?.role === "admin";
+  return clientPage() && previewProject() > 0 && state.auth?.role === "admin";
 }
 
 function previewURL(url: string) {
   return previewing()
-    ? url + (url.includes("?") ? "&" : "?") + "preview=" + previewProject
+    ? url + (url.includes("?") ? "&" : "?") + "preview=" + previewProject()
     : url;
 }
 
@@ -93,8 +96,6 @@ const es = (s: unknown) =>
 const paths = {
   folder:
     '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
-  moon: '<path d="M20.9 13.3A9 9 0 0 1 10.7 3.1a9 9 0 1 0 10.2 10.2Z"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
@@ -290,45 +291,38 @@ function copy(txt: string) {
   else window.prompt("Copiez ce texte :", txt);
 }
 
-function setTheme(dark: boolean) {
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  const toggle = document.querySelector('[data-action="toggle-theme"]');
-  if (toggle) toggle.outerHTML = themeButton();
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", dark ? "#201a16" : "#ffffff");
-}
-let savedTheme: string | null = null;
-try {
-  savedTheme = sessionStorage.getItem("vali-theme");
-} catch {}
-setTheme(savedTheme === "dark");
+let historyPosition = Number(history.state?.valiPosition) || 0;
+history.replaceState({ valiPosition: historyPosition }, "");
 
-function themeButton() {
-  const dark = document.documentElement.dataset.theme === "dark";
-  const label = dark ? "Mode clair" : "Mode sombre";
-  return btn(
-    "toggle-theme",
-    "",
-    dark ? "sun" : "moon",
-    "icon theme-toggle",
-    'title="' + label + '" aria-label="' + label + '"',
-  );
+function showURL(url: string) {
+  if (location.pathname + location.search !== url) {
+    history.pushState({ valiPosition: ++historyPosition }, "", url);
+  } else {
+    historyPosition = Number(history.state?.valiPosition) || 0;
+  }
 }
 
-function toggleTheme() {
-  const dark = document.documentElement.dataset.theme !== "dark";
-  try {
-    sessionStorage.setItem("vali-theme", dark ? "dark" : "light");
-  } catch {}
-  setTheme(dark);
-  document
-    .querySelector<HTMLButtonElement>('[data-action="toggle-theme"]')
-    ?.focus();
+function historyPositionChanged() {
+  return historyPosition !== history.state?.valiPosition;
+}
+
+function restoreHistoryPosition() {
+  const offset = historyPosition - (Number(history.state?.valiPosition) || 0);
+  if (offset) history.go(offset);
+  return offset !== 0;
+}
+
+function setPageTitle(name = "") {
+  document.title =
+    [name, portalName, studioName].filter(Boolean).join(" — ") || "Vali";
 }
 
 function shell(content: string, crumb = "", view = "dashboard") {
   state.view = view;
+  if (view === "dashboard") showURL("/");
+  if (view === "settings") showURL("/parametres");
+  if (view === "about") showURL("/a-propos");
+  setPageTitle(view === "project" ? state.project!.name : "");
   const displayName = previewing()
     ? state.project?.email || state.auth!.name
     : state.auth!.name;
@@ -391,7 +385,6 @@ function shell(content: string, crumb = "", view = "dashboard") {
         ? "Administration"
         : "Espace client") +
     "</span>" +
-    themeButton() +
     '</div></header><div class="mainpad">' +
     content +
     "</div></div></div>";
@@ -526,7 +519,9 @@ export {
   shell,
   state,
   textarea,
-  themeButton,
-  toggleTheme,
+  historyPositionChanged,
+  restoreHistoryPosition,
+  setPageTitle,
+  showURL,
   toast,
 };

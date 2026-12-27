@@ -10,7 +10,6 @@ import {
   $,
   api,
   btn,
-  clientPage,
   count,
   date,
   dateOnly,
@@ -24,8 +23,8 @@ import {
   isAdmin,
   modal,
   pill,
-  previewProject,
-  previewing,
+  previewURL,
+  showURL,
   shell,
   state,
   toast,
@@ -103,10 +102,10 @@ function reviewAlertsModal() {
 }
 
 async function dashboard() {
-  closePDF();
-  const token = state.renderToken;
+  const token = ++state.navigationToken;
   const projects = await api<ProjectSummary[]>("/projects");
-  if (token !== state.renderToken) return;
+  if (token !== state.navigationToken) return;
+  closePDF();
   state.projects = projects;
   let content =
     '<div class="page-head"><div><h1>Vos projets</h1><p>Organisez les échanges et les validations de chaque projet.</p></div>' +
@@ -249,17 +248,12 @@ function renderProjects(q = "") {
 }
 
 async function openProject(id: number) {
-  closePDF();
-  const token = state.renderToken;
+  const token = ++state.navigationToken;
   const project = await api<Project>("/projects/" + id);
-  if (token !== state.renderToken) return;
+  if (token !== state.navigationToken) return;
+  closePDF();
   state.project = project;
-  if (!isAdmin() && clientPage())
-    history.replaceState(
-      null,
-      "",
-      previewing() ? "/projet?preview=" + previewProject : "/projet",
-    );
+  showURL(isAdmin() ? "/projets/" + id : previewURL("/projet"));
   renderProject();
 }
 
@@ -410,8 +404,10 @@ function phaseHTML(f: Phase) {
                 ? '<small class="mail-failure">Dernier e-mail en échec</small>'
                 : "") +
               "</div>" +
+              '<div class="doc-status">' +
               pill(d.status) +
               (d.locked ? pill("locked") : "") +
+              "</div>" +
               (isAdmin() && state.project!.access_enabled
                 ? btn(
                     "notify-client",

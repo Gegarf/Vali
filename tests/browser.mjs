@@ -24,33 +24,14 @@ try {
     route.fulfill({ json: { latest: "0.9.4", available: true } }),
   );
   await a.goto(BASE);
-  await a.getByRole("button", { name: "Mode sombre" }).click();
-  await a.reload();
-  const login = a.locator(".login");
-  await login.waitFor();
-  assert.equal(
-    await login.evaluate((el) => getComputedStyle(el).backgroundColor),
-    "rgb(32, 26, 22)",
-  );
   const passwordInput = a.locator("#loginForm input[name=password]");
-  assert.equal(
-    await passwordInput.evaluate(
-      (el) => getComputedStyle(el, "::placeholder").color,
-    ),
-    "rgb(195, 180, 165)",
-  );
   await passwordInput.fill("mot-de-passe-invalide");
   await a.getByRole("button", { name: "Accéder" }).click();
   const loginError = a.getByText("Mot de passe incorrect.", { exact: true });
   await loginError.waitFor();
-  assert.equal(
-    await loginError.evaluate((el) => getComputedStyle(el).color),
-    "rgb(242, 165, 154)",
-  );
   await a.locator("input[name=password]").fill(adminPassword);
   await a.getByRole("button", { name: "Accéder" }).click();
   await a.getByRole("heading", { name: "Vos projets" }).waitFor();
-  await a.getByRole("button", { name: "Mode clair" }).click();
   const expiredAccess = await browser.newPage({
     viewport: { width: 320, height: 640 },
   });
@@ -58,13 +39,6 @@ try {
   await expiredAccess
     .getByRole("heading", { name: "Accès au projet" })
     .waitFor();
-  await expiredAccess.getByRole("button", { name: "Mode sombre" }).click();
-  assert.equal(
-    await expiredAccess
-      .locator(".login")
-      .evaluate((el) => getComputedStyle(el).backgroundColor),
-    "rgb(32, 26, 22)",
-  );
   assert.equal(
     await expiredAccess.evaluate(() => document.documentElement.scrollWidth),
     320,
@@ -215,6 +189,56 @@ try {
     await a.locator("canvas.page-canvas").waitFor();
     await a.getByRole("button", { name: "Retour au projet" }).click();
   }
+  await a.waitForURL(/\/projets\/\d+$/);
+  const projectURL = a.url();
+  assert.match(new URL(projectURL).pathname, /^\/projets\/\d+$/);
+  assert.match(await a.title(), /^Projet navigateur — /);
+  await a.setViewportSize({ width: 390, height: 844 });
+  const detailA = a.locator(".doc-row").filter({ hasText: "Détail A" });
+  await detailA.getByText("À valider", { exact: true }).waitFor();
+  await detailA.click();
+  await a.locator("canvas.page-canvas").waitFor();
+  const documentURL = a.url();
+  assert.match(new URL(documentURL).pathname, /^\/documents\/\d+$/);
+  assert.match(await a.title(), /^Détail A — /);
+  await a.reload();
+  await a.locator("canvas.page-canvas").waitFor();
+  assert.equal(a.url(), documentURL);
+  assert.equal(
+    await a
+      .locator("#commentBody")
+      .evaluate((el) => getComputedStyle(el).fontSize),
+    "16px",
+  );
+  await a.locator("#documentPicker").selectOption({ label: "Détail B" });
+  await a.locator(".viewer-title h3").filter({ hasText: "Détail B" }).waitFor();
+  const nextDocumentURL = a.url();
+  const draft = a.locator("#commentBody");
+  await draft.click();
+  await draft.fill("Brouillon de navigation");
+  const cancelBack = a
+    .waitForEvent("dialog", { timeout: 5000 })
+    .then((dialog) => dialog.dismiss());
+  await a.evaluate(() => history.back());
+  await cancelBack;
+  await a.waitForURL(nextDocumentURL);
+  assert.equal(await draft.inputValue(), "Brouillon de navigation");
+  await draft.fill("");
+  await a.goBack();
+  await a.locator(".viewer-title h3").filter({ hasText: "Détail A" }).waitFor();
+  assert.equal(a.url(), documentURL);
+  await a.goBack();
+  await a
+    .getByRole("heading", { name: "Projet navigateur", exact: true })
+    .waitFor();
+  assert.equal(a.url(), projectURL);
+  await a.goForward();
+  await a.locator("canvas.page-canvas").waitFor();
+  await a.goForward();
+  await a.locator(".viewer-title h3").filter({ hasText: "Détail B" }).waitFor();
+  assert.equal(a.url(), nextDocumentURL);
+  await a.getByRole("button", { name: "Retour au projet" }).click();
+  await a.setViewportSize({ width: 1440, height: 950 });
   const previewPromise = a.context().waitForEvent("page");
   await a.getByRole("link", { name: "Aperçu client", exact: true }).click();
   const preview = await previewPromise;
@@ -292,6 +316,7 @@ try {
     .waitFor();
   console.log("Dépôt individuel, aperçu et aperçu d’e-mail : OK");
   const ctx = await browser.newContext({
+    deviceScaleFactor: 2,
     viewport: { width: 1440, height: 950 },
   });
   const c = await ctx.newPage();
@@ -323,7 +348,22 @@ try {
     throw Error("Le retour à l’accueil conserve l’adresse du document");
   await c.locator('.doc-row[data-id="' + d.id + '"]').click();
   await c.locator("canvas.page-canvas").waitFor();
-  await c.getByRole("button", { name: "Page suivante" }).click();
+  await c.locator("#canvasArea").evaluate((area) => {
+    const observer = new MutationObserver(() => {
+      const canvas = area.querySelector("canvas");
+      if (!canvas) return;
+      const pixel = canvas.getContext("2d").getImageData(0, 0, 1, 1);
+      area.dataset.canvasPainted = String(pixel.data[3] === 255);
+      observer.disconnect();
+    });
+    observer.observe(area, { childList: true });
+  });
+  await c.keyboard.press("ArrowRight");
+  await c.locator('canvas[aria-label="Page 2 du document PDF"]').waitFor();
+  assert.equal(
+    await c.locator("#canvasArea").getAttribute("data-canvas-painted"),
+    "true",
+  );
   if (await c.getByRole("button", { name: "Options d’affichage" }).count())
     throw Error("Options d’affichage encore visibles");
   if (
@@ -419,7 +459,38 @@ try {
   )
     throw Error("Taille des remarques incorrecte");
   await c.setViewportSize({ width: 768, height: 1024 });
+  await c.locator("#documentPicker").waitFor();
   await checkViewerLayout();
+  await c.setViewportSize({ width: 390, height: 844 });
+  const pinchArea = c.locator("#canvasArea");
+  await pinchArea.evaluate((area) => {
+    const touches = (distance) =>
+      [0, distance].map(
+        (clientX, identifier) =>
+          new Touch({ identifier, target: area, clientX, clientY: 100 }),
+      );
+    for (const [type, fingers] of [
+      ["touchstart", touches(50)],
+      ["touchmove", touches(100)],
+      ["touchend", []],
+    ]) {
+      area.dispatchEvent(
+        new TouchEvent(type, { touches: fingers, cancelable: true }),
+      );
+    }
+  });
+  await c.waitForFunction(
+    () => document.querySelector("#zoomVal")?.textContent === "200 %",
+  );
+  await c.getByRole("button", { name: "Ajuster à la largeur" }).click();
+  await c.waitForFunction(
+    () => document.querySelector("#zoomVal")?.textContent === "100 %",
+  );
+  const drawn = await c.locator("canvas.page-canvas").elementHandle();
+  await c.setViewportSize({ width: 390, height: 740 });
+  await c.waitForTimeout(300);
+  assert.equal(await drawn.evaluate((canvas) => canvas.isConnected), true);
+  await c.setViewportSize({ width: 768, height: 1024 });
   await c.setViewportSize({ width: 1024, height: 900 });
   await checkViewerLayout();
   await c.setViewportSize({ width: 768, height: 1024 });
@@ -455,7 +526,9 @@ try {
     .click();
   await c.locator("dialog textarea[name=note]").fill("Brouillon de validation");
   await c.getByRole("button", { name: "Annuler", exact: true }).click();
-  await c.getByRole("button", { name: "Zoom avant", exact: true }).click();
+  await c
+    .locator("#canvasArea")
+    .dispatchEvent("wheel", { ctrlKey: true, deltaY: -120, cancelable: true });
   await c.waitForFunction(
     () => document.querySelector("#zoomVal")?.textContent === "125 %",
   );
@@ -469,6 +542,35 @@ try {
   await c
     .getByRole("button", { name: "Ajuster à la largeur", exact: true })
     .click();
+  await c.waitForFunction(
+    () => document.querySelector("#zoomVal")?.textContent === "100 %",
+  );
+  await c.locator("#canvasArea").evaluate((area) => {
+    for (let step = 0; step < 12; step++) {
+      area.dispatchEvent(
+        new WheelEvent("wheel", {
+          ctrlKey: true,
+          deltaY: -120,
+          cancelable: true,
+        }),
+      );
+    }
+  });
+  await c.waitForFunction(
+    () => document.querySelector("#zoomVal")?.textContent === "400 %",
+  );
+  const canvasSize = await c
+    .locator("canvas.page-canvas")
+    .evaluate((canvas) => ({
+      width: canvas.width,
+      height: canvas.height,
+      displayWidth: canvas.getBoundingClientRect().width,
+    }));
+  assert.ok(canvasSize.width * canvasSize.height <= 16_000_000);
+  assert.ok(Math.max(canvasSize.width, canvasSize.height) <= 4096);
+  assert.ok(canvasSize.displayWidth > 2000);
+  assert.ok(canvasSize.width < canvasSize.displayWidth * 2);
+  await c.getByRole("button", { name: "Ajuster à la largeur" }).click();
   await c.waitForFunction(
     () => document.querySelector("#zoomVal")?.textContent === "100 %",
   );
@@ -607,45 +709,29 @@ try {
     .getByRole("link", { name: "Retour à l’accueil", exact: true })
     .click();
   await a.getByRole("heading", { name: "Vos projets" }).waitFor();
-  await a.getByRole("button", { name: "Mode sombre" }).click();
-  assert.equal(await a.locator("html").getAttribute("data-theme"), "dark");
-  await a.reload();
-  await a.getByRole("heading", { name: "Vos projets" }).waitFor();
-  assert.equal(await a.locator("html").getAttribute("data-theme"), "dark");
   const nav = a.locator(".sidebar nav");
   assert.deepEqual(await nav.getByRole("button").allTextContents(), [
     "Projets",
     "Paramètres",
     "À propos de",
   ]);
-  assert.equal(
-    await a
-      .locator(".topbar .pill")
-      .evaluate((pill) => getComputedStyle(pill).backgroundColor),
-    "rgb(32, 26, 22)",
-  );
-  assert.equal(
-    await a
-      .locator(".sidebar .studio-logo")
-      .evaluate((logo) => getComputedStyle(logo).backgroundColor),
-    "rgb(230, 216, 200)",
-  );
   const about = nav.getByRole("button", { name: "À propos de", exact: true });
   await about.click();
   await a
     .getByRole("heading", { name: "À propos de Vali", exact: true })
     .waitFor();
   assert.equal(await about.getAttribute("aria-current"), "page");
-  const versionCard = a.locator(".settings-about");
+  assert.equal(new URL(a.url()).pathname, "/a-propos");
+  await a.reload();
+  await a
+    .getByRole("heading", { name: "À propos de Vali", exact: true })
+    .waitFor();
+  const versionCard = a
+    .locator(".details")
+    .filter({ has: a.getByRole("heading", { name: "Version", exact: true }) });
   const storageCard = a
     .locator(".details")
     .filter({ has: a.getByRole("heading", { name: "Stockage" }) });
-  assert.equal(
-    await storageCard.evaluate(
-      (panel) => getComputedStyle(panel).backgroundColor,
-    ),
-    "rgb(43, 35, 30)",
-  );
   assert.equal(
     (await storageCard.boundingBox()).y,
     (await versionCard.boundingBox()).y,
@@ -654,8 +740,6 @@ try {
     (await storageCard.boundingBox()).width,
     (await versionCard.boundingBox()).width,
   );
-  await a.getByRole("button", { name: "Mode clair" }).click();
-  assert.equal(await a.locator("html").getAttribute("data-theme"), "light");
   await a.getByRole("progressbar", { name: /Part du volume/ }).waitFor();
   await a.getByText(/Mo stockés/).waitFor();
   await a.getByText("Mise à jour disponible", { exact: true }).waitFor();
@@ -765,7 +849,11 @@ try {
     .filter({ hasText: "Portail de relecture" })
     .waitFor();
   await c.reload();
-  if ((await c.title()) !== "Portail de relecture — Organisation navigateur")
+  await c.locator("canvas.page-canvas").waitFor();
+  if (
+    (await c.title()) !==
+    d.name + " — Portail de relecture — Organisation navigateur"
+  )
     throw Error("Nom client non personnalisé");
   await a.locator('.nav-btn[data-action="dashboard"]').click();
   await a.locator(".proj").filter({ hasText: "Projet navigateur" }).click();
