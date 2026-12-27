@@ -4,7 +4,7 @@
 
 **Portail privé de relecture et de validation PDF**
 
-![Version 1.0.1, Linux amd64 et arm64, Docker Compose](docs/vali-badges.svg)
+![Version 1.0.2, Linux amd64 et arm64, Docker Compose](docs/vali-badges.svg)
 
 [Installation](#installation) · [Utilisation et maintenance](#utilisation-et-maintenance) · [Changelog](CHANGELOG.md)
 
@@ -40,7 +40,7 @@ Variables facultatives dans `.env` :
 
 - **Projets** — ajoutez les phases et leurs PDF (50 Mo par document). Configurez SMTP dans les paramètres pour envoyer les notifications à la demande.
 - **Paramètres → Données du portail** — exportez ou restaurez SQLite, les PDF, la configuration SMTP et la clé de partage. Gardez l’archive privée. Un import remplace les données et révoque les sessions.
-- **Paramètres → À propos de** — consultez la version et la part du volume occupée par les fichiers actifs de Vali.
+- **À propos de** — consultez la version et la part du volume occupée par les fichiers actifs de Vali.
 
 Le volume Docker `data` conserve les données. Pour mettre à jour, sélectionnez au besoin un nouveau `IMAGE_TAG`, puis exécutez `docker compose pull` et `docker compose up -d --wait`. Vali accepte les bases et archives compatibles à partir de la version 1.0.0.
 

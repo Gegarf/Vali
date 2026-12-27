@@ -1,5 +1,11 @@
 # Historique
 
+## 1.0.2 — Navigation et mode sombre
+
+- Accès direct à « À propos de » depuis la navigation latérale de l’administration.
+- Cartes Version et Stockage côte à côte sur grand écran, empilées sur mobile.
+- Logo sur fond crème en mode sombre et badge Administration assorti au thème.
+
 ## 1.0.1 — Disponibilité et confort de lecture
 
 - Limite de 1 Mio et délai de cinq secondes pour les corps JSON, lus avant les verrous.

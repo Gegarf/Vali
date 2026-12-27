@@ -58,6 +58,7 @@ import {
   updateCommentDivider,
 } from "./viewer";
 import {
+  about,
   changeAdminPassword,
   changeIdentity,
   emailTemplatesModal,
@@ -246,8 +247,8 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
     case "toggle-theme":
       toggleTheme();
       break;
-    case "settings-about":
-      await settings(true);
+    case "about":
+      await about();
       break;
     case "settings":
       await settings();

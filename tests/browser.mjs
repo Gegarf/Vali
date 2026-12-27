@@ -176,6 +176,10 @@ try {
   await a.getByRole("link", { name: "Aperçu client", exact: true }).click();
   const preview = await previewPromise;
   await preview.getByRole("heading", { name: "Documents partagés" }).waitFor();
+  assert.equal(
+    await preview.getByRole("button", { name: "À propos de" }).count(),
+    0,
+  );
   if (
     await preview
       .getByRole("heading", { name: "Esquisse", exact: true })
@@ -565,34 +569,57 @@ try {
   await a.reload();
   await a.getByRole("heading", { name: "Vos projets" }).waitFor();
   assert.equal(await a.locator("html").getAttribute("data-theme"), "dark");
-  await a.locator(".nav-btn[data-action=settings]").click();
-  await a.getByRole("heading", { name: "Identité du portail" }).waitFor();
+  const nav = a.locator(".sidebar nav");
+  assert.deepEqual(await nav.getByRole("button").allTextContents(), [
+    "Projets",
+    "Paramètres",
+    "À propos de",
+  ]);
   assert.equal(
     await a
-      .locator(".settings-block .details")
-      .first()
-      .evaluate((panel) => getComputedStyle(panel).backgroundColor),
-    "rgb(43, 35, 30)",
+      .locator(".topbar .pill")
+      .evaluate((pill) => getComputedStyle(pill).backgroundColor),
+    "rgb(32, 26, 22)",
   );
-  await a.getByRole("button", { name: "Mode clair" }).click();
-  assert.equal(await a.locator("html").getAttribute("data-theme"), "light");
   assert.equal(
     await a
-      .getByRole("heading", { name: "À propos de Vali", exact: true })
-      .count(),
-    0,
+      .locator(".sidebar .studio-logo")
+      .evaluate((logo) => getComputedStyle(logo).backgroundColor),
+    "rgb(230, 216, 200)",
   );
-  await a.getByRole("button", { name: "À propos de", exact: true }).click();
-  await a.getByRole("progressbar", { name: /Part du volume/ }).waitFor();
-  await a.getByText(/Mo stockés/).waitFor();
+  const about = nav.getByRole("button", { name: "À propos de", exact: true });
+  await about.click();
   await a
     .getByRole("heading", { name: "À propos de Vali", exact: true })
     .waitFor();
+  assert.equal(await about.getAttribute("aria-current"), "page");
+  const versionCard = a.locator(".settings-about");
+  const storageCard = a
+    .locator(".details")
+    .filter({ has: a.getByRole("heading", { name: "Stockage" }) });
+  assert.equal(
+    await storageCard.evaluate(
+      (panel) => getComputedStyle(panel).backgroundColor,
+    ),
+    "rgb(43, 35, 30)",
+  );
+  assert.equal(
+    (await storageCard.boundingBox()).y,
+    (await versionCard.boundingBox()).y,
+  );
+  assert.equal(
+    (await storageCard.boundingBox()).width,
+    (await versionCard.boundingBox()).width,
+  );
+  await a.getByRole("button", { name: "Mode clair" }).click();
+  assert.equal(await a.locator("html").getAttribute("data-theme"), "light");
+  await a.getByRole("progressbar", { name: /Part du volume/ }).waitFor();
+  await a.getByText(/Mo stockés/).waitFor();
   await a.getByText("Mise à jour disponible", { exact: true }).waitFor();
   await a
     .getByText("Dernière version stable · v0.9.4", { exact: true })
     .waitFor();
-  await a.getByRole("button", { name: "Général", exact: true }).click();
+  await nav.getByRole("button", { name: "Paramètres", exact: true }).click();
   await a.getByRole("button", { name: "Modèles d’e-mails" }).click();
   for (const name of ["document_body", "reminder_body"]) {
     assert.equal(
@@ -656,6 +683,17 @@ try {
     }
   };
   await assertMobileWidth();
+  await about.click();
+  await a.getByRole("progressbar", { name: /Part du volume/ }).waitFor();
+  await assertMobileWidth();
+  assert.ok(
+    (await storageCard.boundingBox()).y > (await versionCard.boundingBox()).y,
+  );
+  assert.equal(
+    (await storageCard.boundingBox()).width,
+    (await versionCard.boundingBox()).width,
+  );
+  await nav.getByRole("button", { name: "Paramètres", exact: true }).click();
   for (const name of [
     "Importer une archive",
     "Configurer SMTP",
@@ -668,7 +706,9 @@ try {
   }
   await a.getByRole("button", { name: "Modifier l’identité" }).click();
   await assertMobileWidth();
-  await a.locator("dialog input[name=portal_name]").fill("Portail de relecture");
+  await a
+    .locator("dialog input[name=portal_name]")
+    .fill("Portail de relecture");
   await a
     .locator("dialog input[name=studio_name]")
     .fill("Organisation navigateur");

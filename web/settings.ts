@@ -42,11 +42,11 @@ function storagePanel(storage: StorageUsage | null) {
   return (
     '<section class="details"><h2>Stockage</h2>' +
     (storage
-      ? "<p>" +
+      ? '<div class="storage-summary"><strong>' +
         format.format(storage.data_bytes / 1e6) +
-        " Mo stockés · " +
+        ' Mo stockés</strong><span class="muted">' +
         es(percent) +
-        " % de la capacité du volume</p>" +
+        " % de la capacité du volume</span></div>" +
         '<progress class="storage-progress" aria-label="Part du volume occupée par les données de Vali" max="1" value="' +
         fraction +
         '"></progress>'
@@ -57,7 +57,7 @@ function storagePanel(storage: StorageUsage | null) {
 
 function aboutPanel(s: Settings) {
   return (
-    '<section class="details settings-about"><div class="row"><div class="brand-mark">V</div><div><h2>À propos de Vali</h2><small>Portail de relecture PDF</small></div></div>' +
+    '<section class="details settings-about"><h2>Version</h2>' +
     '<div class="version-summary"><div><small>Version installée</small><strong>v' +
     es(s.version) +
     '</strong></div><span class="pill" id="versionStatus" aria-live="polite">Vérification…</span></div>' +
@@ -267,14 +267,31 @@ async function notifyModal(id: number) {
   select.onchange = () => void refresh();
 }
 
-async function settings(about = false) {
+async function about() {
   closePDF();
   const token = state.renderToken;
-  if (!about || !versionCheck) versionCheck = requestVersion();
-  const [s, storage] = await Promise.all([
+  versionCheck ??= requestVersion();
+  const [settings, storage] = await Promise.all([
     api<Settings>("/settings"),
-    about ? api<StorageUsage>("/settings/storage").catch(() => null) : null,
+    api<StorageUsage>("/settings/storage").catch(() => null),
   ]);
+  if (token !== state.renderToken) return;
+  shell(
+    '<div class="page-head"><h1>À propos de Vali</h1></div><div class="settings-block">' +
+      aboutPanel(settings) +
+      storagePanel(storage) +
+      "</div>",
+    "<strong>À propos de</strong>",
+    "about",
+  );
+  void checkVersion();
+}
+
+async function settings() {
+  closePDF();
+  const token = state.renderToken;
+  versionCheck = requestVersion();
+  const s = await api<Settings>("/settings");
   if (token !== state.renderToken) return;
   setPortalName(s.portal_name);
   setStudioName(s.studio_name);
@@ -282,66 +299,42 @@ async function settings(about = false) {
   shell(
     '<div class="page-head"><div><h1>Paramètres</h1><p>Configuration de votre portail ' +
       es(portalName) +
-      ".</p></div>" +
-      '</div><nav class="settings-tabs" aria-label="Sections des paramètres">' +
-      btn(
-        "settings",
-        "Général",
-        "",
-        about ? "" : "primary",
-        about ? "" : 'aria-current="page"',
-      ) +
-      btn(
-        "settings-about",
-        "À propos de",
-        "",
-        about ? "primary" : "",
-        about ? 'aria-current="page"' : "",
-      ) +
-      '</nav><div class="settings-block">' +
-      (about
-        ? aboutPanel(s) + storagePanel(storage)
-        : '<section class="details"><div class="row">' +
-          icon("edit") +
-          '<h2>Identité du portail</h2></div><div class="rule"></div><div class="identity-summary"><img class="studio-logo" src="/logo" alt="Logo de l’organisation"><dl><dt>Nom du portail</dt><dd>' +
-          es(portalName) +
-          "</dd><dt>Organisation</dt><dd>" +
-          es(studioName) +
-          '</dd></dl></div><div class="row">' +
-          btn("identity", "Modifier l’identité", "edit") +
-          "</div>" +
-          '</section><section class="details"><div class="row">' +
-          icon("lock") +
-          '<h2>Compte administrateur</h2></div><div class="rule"></div>' +
-          btn(
-            "admin-password",
-            "Modifier le mot de passe administrateur",
-            "lock",
-          ) +
-          '</section><section class="details"><div class="row">' +
-          icon("mail") +
-          '<h2>E-mails</h2></div><div class="rule"></div><p>SMTP : ' +
-          (s.smtp_configured
-            ? '<span class="pill approved">Configuré</span>'
-            : '<span class="pill changes">Non configuré</span>') +
-          '</p><div class="settings-actions" style="margin-top:12px">' +
-          btn("smtp-settings", "Configurer SMTP", "mail") +
-          (s.smtp_configured ? btn("smtp-test", "Tester SMTP", "check") : "") +
-          btn("email-templates", "Modèles d’e-mails", "edit") +
-          '</div></section><section class="details"><div class="row">' +
-          icon("download") +
-          '<h2>Données du portail</h2></div><div class="rule"></div><p>Transférez l’ensemble des projets, PDF, commentaires et réglages dans une archive.</p>' +
-          '<div class="settings-actions"><a class="btn primary" href="/api/settings/export">' +
-          icon("download") +
-          "Exporter les données</a>" +
-          btn("import-data", "Importer une archive", "upload") +
-          "</div><small>L’archive contient des informations confidentielles, dont les secrets SMTP et les clés de partage.</small></section>" +
-          "") +
+      '.</p></div></div><div class="settings-block">' +
+      '<section class="details"><div class="row">' +
+      icon("edit") +
+      '<h2>Identité du portail</h2></div><div class="rule"></div><div class="identity-summary"><img class="studio-logo" src="/logo" alt="Logo de l’organisation"><dl><dt>Nom du portail</dt><dd>' +
+      es(portalName) +
+      "</dd><dt>Organisation</dt><dd>" +
+      es(studioName) +
+      '</dd></dl></div><div class="row">' +
+      btn("identity", "Modifier l’identité", "edit") +
+      "</div>" +
+      '</section><section class="details"><div class="row">' +
+      icon("lock") +
+      '<h2>Compte administrateur</h2></div><div class="rule"></div>' +
+      btn("admin-password", "Modifier le mot de passe administrateur", "lock") +
+      '</section><section class="details"><div class="row">' +
+      icon("mail") +
+      '<h2>E-mails</h2></div><div class="rule"></div><p>SMTP : ' +
+      (s.smtp_configured
+        ? '<span class="pill approved">Configuré</span>'
+        : '<span class="pill changes">Non configuré</span>') +
+      '</p><div class="settings-actions" style="margin-top:12px">' +
+      btn("smtp-settings", "Configurer SMTP", "mail") +
+      (s.smtp_configured ? btn("smtp-test", "Tester SMTP", "check") : "") +
+      btn("email-templates", "Modèles d’e-mails", "edit") +
+      '</div></section><section class="details"><div class="row">' +
+      icon("download") +
+      '<h2>Données du portail</h2></div><div class="rule"></div><p>Transférez l’ensemble des projets, PDF, commentaires et réglages dans une archive.</p>' +
+      '<div class="settings-actions"><a class="btn primary" href="/api/settings/export">' +
+      icon("download") +
+      "Exporter les données</a>" +
+      btn("import-data", "Importer une archive", "upload") +
+      "</div><small>L’archive contient des informations confidentielles, dont les secrets SMTP et les clés de partage.</small></section>" +
       "</div>",
     "<strong>Paramètres</strong>",
     "settings",
   );
-  if (about) void checkVersion();
 }
 
 async function smtpModal() {
@@ -455,6 +448,7 @@ function changeIdentity() {
 }
 
 export {
+  about,
   changeAdminPassword,
   changeIdentity,
   emailTemplatesModal,

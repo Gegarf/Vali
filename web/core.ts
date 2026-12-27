@@ -100,6 +100,7 @@ const paths = {
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
   settings:
     '<path d="m9 3 6 0 1 4 3 1 3 4-3 4-3 1-1 4H9l-1-4-3-1-3-4 3-4 3-1z"/><circle cx="12" cy="12" r="3"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
   logout:
     '<path d="M10 17l5-5-5-5m5 5H3m10-9h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -330,17 +331,25 @@ function shell(content: string, crumb = "", view = "dashboard") {
     brand(true) +
     '<nav><div class="side-label">ESPACE DE TRAVAIL</div>' +
     (isAdmin()
-      ? ["dashboard", "settings"]
+      ? [
+          ["dashboard", "Projets", "grid"],
+          ["settings", "Paramètres", "settings"],
+          ["about", "À propos de", "info"],
+        ]
           .map(
-            (v, i) =>
-              '<button class="nav-btn ' +
-              (view === v ? "active" : "") +
+            ([action, label, symbol]) =>
+              '<button type="button" class="nav-btn ' +
+              (view === action ? "active" : "") +
               '" data-action="' +
-              v +
-              '">' +
-              icon(["grid", "settings"][i]) +
+              action +
+              '" aria-label="' +
+              es(label) +
+              '"' +
+              (view === action ? ' aria-current="page"' : "") +
+              ">" +
+              icon(symbol) +
               "<span>" +
-              ["Projets", "Paramètres"][i] +
+              es(label) +
               "</span></button>",
           )
           .join("")
