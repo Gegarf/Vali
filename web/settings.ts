@@ -283,7 +283,7 @@ async function about() {
   if (token !== state.navigationToken) return;
   closePDF();
   shell(
-    '<div class="page-head"><h1>À propos de Vali</h1></div><div class="settings-block">' +
+    '<div class="page-head"><div><h1>À propos de Vali</h1><p>Informations sur votre installation de Vali.</p></div></div><div class="settings-block">' +
       aboutPanel(settings) +
       storagePanel(storage) +
       "</div>",
