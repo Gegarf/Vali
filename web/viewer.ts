@@ -116,11 +116,14 @@ function closePDF() {
   state.selected = null;
 }
 
-async function openDoc(id: number) {
+async function openDoc(id: number, knownProject?: Project) {
   const navigation = ++state.navigationToken;
   const doc = await api<Doc>("/documents/" + id);
   if (navigation !== state.navigationToken) return;
-  const project = await api<Project>("/projects/" + doc.project_id);
+  const project =
+    knownProject?.id === doc.project_id
+      ? knownProject
+      : await api<Project>("/projects/" + doc.project_id);
   if (navigation !== state.navigationToken) return;
   closePDF();
   const token = state.renderToken;
@@ -610,9 +613,10 @@ function renderPins() {
 }
 
 function renderComments() {
-  let pane = $("#commentPane");
+  const pane = $("#commentPane");
   if (!pane) return;
   const d = state.doc!;
+  const writable = canWrite();
   const oldText = $("#commentBody")?.value || "";
   const oldList = $(".comment-list");
   const oldScroll = oldList?.scrollTop || 0;
@@ -624,7 +628,7 @@ function renderComments() {
       (state.filter === "page" && c.page === state.page),
   );
   const entries = comments.map((c) => ({
-    date: c.created_at,
+    timestamp: Date.parse(c.created_at),
     html:
       '<div class="comment-card ' +
       (state.selected === c.id ? "active" : "") +
@@ -642,7 +646,7 @@ function renderComments() {
       "</div><p>" +
       es(c.body) +
       '</p><div class="row">' +
-      (c.mine && canWrite() && !state.draft
+      (c.mine && writable && !state.draft
         ? btn(
             "edit-comment",
             "",
@@ -669,7 +673,7 @@ function renderComments() {
   if (state.filter === "all") {
     for (const decision of d.decisions) {
       entries.push({
-        date: decision.created_at,
+        timestamp: Date.parse(decision.created_at),
         html:
           '<div class="conversation-decision"><div class="spread"><strong>' +
           es(decision.author) +
@@ -683,7 +687,7 @@ function renderComments() {
       });
     }
   }
-  entries.sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  entries.sort((a, b) => a.timestamp - b.timestamp);
   pane.innerHTML =
     '<div class="comment-head"><div class="spread"><h2>Discussion <span class="muted" style="font-size:13px;font-weight:400">' +
     d.comments.length +
@@ -711,7 +715,7 @@ function renderComments() {
       : '<div class="comment-empty">' +
         icon("message") +
         "<strong>Aucun échange dans cette discussion</strong><span>" +
-        (canWrite()
+        (writable
           ? isAdmin()
             ? "Écrivez un commentaire ou cliquez sur un point du PDF pour ajouter un repère."
             : "Cliquez sur le PDF pour ajouter une remarque."
@@ -720,7 +724,7 @@ function renderComments() {
             : "Votre retour a été envoyé à " + es(studioName) + ".") +
         "</span></div>") +
     "</div>" +
-    (canWrite() && (isAdmin() || state.draft)
+    (writable && (isAdmin() || state.draft)
       ? '<div class="compose"><div class="spread"><strong>' +
         (state.draft?.editId
           ? "Modifier la remarque"
@@ -755,13 +759,12 @@ function renderComments() {
             : 'aria-label="Envoyer" title="Envoyer"',
         ) +
         "</div></div>"
-      : canWrite() && entries.length
+      : writable && entries.length
         ? '<div class="compose"><small>Cliquez sur le PDF pour ajouter une remarque.</small></div>'
         : "") +
-    decisionPanel(d);
-  $(".comment-list").scrollTop = atBottom
-    ? $(".comment-list").scrollHeight
-    : oldScroll;
+    decisionPanel(d, writable);
+  const list = $(".comment-list");
+  list.scrollTop = atBottom ? list.scrollHeight : oldScroll;
 }
 
 async function selectComment(id: number) {
@@ -781,41 +784,56 @@ async function selectComment(id: number) {
 }
 
 async function reloadDoc(force = false) {
-  let id = state.doc?.id;
+  const id = state.doc?.id;
   if (!id) return;
-  let updated = await api<Doc>("/documents/" + id);
-  if (state.doc?.id !== id || state.view !== "viewer") return;
-  if (BigInt(updated.version) < BigInt(state.doc.version)) return;
+  const updated = await api<Doc>("/documents/" + id);
+  const previous = state.doc;
+  if (previous?.id !== id || state.view !== "viewer") return;
+  if (BigInt(updated.version) < BigInt(previous.version)) return;
   if (
     !force &&
     (unsent() || state.draft || dialog.open || $("#commentBody:disabled"))
   )
     return;
-  if (!force && JSON.stringify(updated) === JSON.stringify(state.doc)) return;
+  if (!force && JSON.stringify(updated) === JSON.stringify(previous)) return;
+
+  const renamed = updated.name !== previous.name;
+  const status = updated.decisions[0]?.status || "review";
   state.doc = updated;
-  setPageTitle(updated.name);
   const projectDoc = state.project?.phases
     .flatMap((f) => f.documents)
     .find((d) => d.id === id);
   if (projectDoc) {
     projectDoc.name = updated.name;
-    projectDoc.status = updated.decisions[0]?.status || "review";
+    projectDoc.status = status;
     projectDoc.locked = updated.locked;
     projectDoc.comments = updated.comments.length;
   }
-  if (!canWrite()) state.draft = null;
-  $("#viewerHead").innerHTML = viewerHead();
-  $(".viewer-side").innerHTML = viewerSidebar();
-  const picker = document.querySelector<HTMLSelectElement>("#documentPicker");
-  const option = picker?.selectedOptions[0];
-  if (option && option.textContent !== updated.name)
-    option.textContent = updated.name;
-  $(".canvas-wrap")?.classList.toggle("readonly", !canWrite());
+  if (renamed) {
+    setPageTitle(updated.name);
+    const sidebarTitle = $(".viewer-doc.current > span:last-child");
+    if (sidebarTitle) sidebarTitle.textContent = updated.name;
+    const picker = document.querySelector<HTMLSelectElement>("#documentPicker");
+    const option = picker?.selectedOptions[0];
+    if (option) option.textContent = updated.name;
+  }
+  if (
+    renamed ||
+    updated.project_name !== previous.project_name ||
+    updated.phase_name !== previous.phase_name ||
+    updated.locked !== previous.locked ||
+    status !== (previous.decisions[0]?.status || "review")
+  )
+    $("#viewerHead").innerHTML = viewerHead();
+
+  const writable = canWrite();
+  if (!writable) state.draft = null;
+  $(".canvas-wrap")?.classList.toggle("readonly", !writable);
   renderPins();
   renderComments();
 }
 
-function decisionPanel(d: Doc) {
+function decisionPanel(d: Doc, writable: boolean) {
   const last = d.decisions[0];
   let html =
     '<div class="decision-box"><div class="spread"><strong>Relecture</strong>' +
@@ -823,7 +841,7 @@ function decisionPanel(d: Doc) {
     "</div>";
   if (previewing())
     html += '<div class="info">Aperçu client en lecture seule.</div>';
-  else if (canWrite())
+  else if (writable)
     html +=
       '<div class="row">' +
       btn(

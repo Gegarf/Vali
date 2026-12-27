@@ -78,20 +78,16 @@ function previewURL(url: string) {
     : url;
 }
 
+const htmlEntities: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+
 const es = (s: unknown) =>
-  String(s ?? "").replace(
-    /[&<>"']/g,
-    (c) =>
-      (
-        ({
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;",
-        }) as Record<string, string>
-      )[c],
-  );
+  String(s ?? "").replace(/[&<>"']/g, (c) => htmlEntities[c]);
 
 const paths = {
   folder:
@@ -173,21 +169,27 @@ function brand(home = false) {
   );
 }
 
+const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", {
+  dateStyle: "short",
+  timeStyle: "short",
+});
+const dateFormat = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+function formatDate(value: string, formatter: Intl.DateTimeFormat) {
+  const timestamp = Date.parse(value);
+  return Number.isNaN(timestamp) ? "Invalid Date" : formatter.format(timestamp);
+}
+
 function date(s: string | undefined) {
-  return s
-    ? new Date(s).toLocaleString("fr-FR", {
-        dateStyle: "short",
-        timeStyle: "short",
-      })
-    : "—";
+  return s ? formatDate(s, dateTimeFormat) : "—";
 }
 
 function dateOnly(s: string) {
-  return new Date(s).toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  return formatDate(s, dateFormat);
 }
 
 function count(n: number, s: string, p = s + "s") {

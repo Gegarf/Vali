@@ -50,8 +50,10 @@ async function refreshReviewAlerts() {
     const next = await api<ReviewAlert[]>("/reviews/pending");
     if (state.auth !== session || !isAdmin()) return;
     const changed =
-      next.map((r) => r.decision_id).join() !==
-      reviewAlerts.map((r) => r.decision_id).join();
+      next.length !== reviewAlerts.length ||
+      next.some(
+        (alert, index) => alert.decision_id !== reviewAlerts[index].decision_id,
+      );
     reviewAlerts = next;
     notice.hidden = next.length === 0;
     if (changed)
@@ -190,12 +192,18 @@ async function refreshProjectView() {
 
 function renderProjects(q = "") {
   const filter = ($("#projectFilter") as HTMLSelectElement)?.value || "all";
-  let projects = state.projects.filter((p) => {
-    if (!(p.name + " " + p.email).toLowerCase().includes(q.toLowerCase()))
-      return false;
+  const search = q.toLowerCase();
+  const reviewsByProject = new Map<number, number>();
+  for (const { project_id } of reviewAlerts)
+    reviewsByProject.set(
+      project_id,
+      (reviewsByProject.get(project_id) ?? 0) + 1,
+    );
+  const projects = state.projects.filter((p) => {
+    if (!(p.name + " " + p.email).toLowerCase().includes(search)) return false;
     switch (filter) {
       case "studio":
-        return reviewAlerts.some((r) => r.project_id === p.id);
+        return reviewsByProject.has(p.id);
       case "client":
         return p.awaiting_client > 0;
       default:
@@ -205,8 +213,9 @@ function renderProjects(q = "") {
   $("#projectsList").innerHTML = projects.length
     ? '<div class="cards">' +
       projects
-        .map(
-          (p) =>
+        .map((p) => {
+          const pending = reviewsByProject.get(p.id) ?? 0;
+          return (
             '<button class="proj" data-action="open-project" data-id="' +
             p.id +
             '"><div class="proj-visual"><span class="initials">' +
@@ -214,14 +223,10 @@ function renderProjects(q = "") {
             '</span><div class="geometry"></div></div><div class="proj-body"><div class="spread"><h3>' +
             es(p.name) +
             "</h3>" +
-            (reviewAlerts.some((r) => r.project_id === p.id)
+            (pending
               ? '<span class="review-project-badge">' +
                 icon("bell") +
-                count(
-                  reviewAlerts.filter((r) => r.project_id === p.id).length,
-                  "retour client",
-                  "retours clients",
-                ) +
+                count(pending, "retour client", "retours clients") +
                 "</span>"
               : "") +
             '</div><p class="muted">' +
@@ -232,8 +237,9 @@ function renderProjects(q = "") {
             count(p.documents, "PDF", "PDF") +
             "</span><span>" +
             count(p.comments, "remarque") +
-            "</span></div></div></button>",
-        )
+            "</span></div></div></button>"
+          );
+        })
         .join("") +
       "</div>"
     : empty(

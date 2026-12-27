@@ -199,7 +199,7 @@ async function start() {
     if (navigation !== state.navigationToken) return;
     const doc = Number(new URLSearchParams(location.search).get("document"));
     if (doc && p.phases.some((f) => f.documents.some((d) => d.id === doc)))
-      await openDoc(doc);
+      await openDoc(doc, p);
     else {
       closePDF();
       state.project = p;
