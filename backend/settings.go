@@ -8,7 +8,10 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
+	"syscall"
 	"unicode"
 )
 
@@ -33,7 +36,7 @@ func (a *App) registerSettings(m *http.ServeMux) {
 	m.HandleFunc("POST /api/settings/smtp/test", a.testSMTP)
 	a.route(m, "PATCH /api/settings/identity", func(w http.ResponseWriter, r *http.Request) any {
 		s := a.admin(r, true)
-		b := body(w, r)
+		b := body(r)
 		portal := clean(b["portal_name"], 80)
 		name := clean(b["studio_name"], 160)
 		if strings.IndexFunc(portal, unicode.IsControl) >= 0 || strings.IndexFunc(name, unicode.IsControl) >= 0 {
@@ -89,7 +92,7 @@ func (a *App) registerSettings(m *http.ServeMux) {
 	})
 	a.route(m, "PATCH /api/settings/email-templates", func(w http.ResponseWriter, r *http.Request) any {
 		a.admin(r, true)
-		b := body(w, r)
+		b := body(r)
 		t := EmailTemplates{
 			DocumentSubject: clean(b["document_subject"], 300),
 			DocumentBody:    clean(b["document_body"], 6000),
@@ -106,7 +109,7 @@ func (a *App) registerSettings(m *http.ServeMux) {
 	})
 	a.route(m, "POST /api/documents/{id}/notify", func(w http.ResponseWriter, r *http.Request) any {
 		s, id := a.admin(r, true), pathID(r)
-		kind := str(body(w, r)["kind"])
+		kind := str(body(r)["kind"])
 		if kind != "document" && kind != "reminder" {
 			bad("Modèle invalide.")
 		}
@@ -160,6 +163,37 @@ func (a *App) registerSettings(m *http.ServeMux) {
 		return Row{"version": version, "portal_name": portalName(a.db), "studio_name": studioName(a.db), "public_url": a.cfg.requestURL(r), "smtp_configured": a.cfg.smtpSettings().Host != ""}
 	})
 	m.HandleFunc("GET /api/settings/version", a.checkVersion)
+	a.route(m, "GET /api/settings/storage", a.getStorage)
 	m.HandleFunc("GET /api/settings/export", a.exportData)
 	m.HandleFunc("POST /api/settings/import", a.importData)
+}
+
+func (a *App) getStorage(w http.ResponseWriter, r *http.Request) any {
+	a.admin(r, false)
+	dir := a.cfg.DataDir
+	var volume syscall.Statfs_t
+	must(syscall.Statfs(dir, &volume))
+	var size int64
+	addFile := func(path string) {
+		info, err := os.Lstat(path)
+		if os.IsNotExist(err) {
+			return // SQLite can remove sidecars and an upload can rename its temporary file.
+		}
+		must(err)
+		if info.Mode().IsRegular() {
+			size += info.Size()
+		}
+	}
+	for _, name := range []string{databaseName, databaseName + "-wal", databaseName + "-shm", "smtp.json", "share.key"} {
+		addFile(filepath.Join(dir, name))
+	}
+	pdfDir := filepath.Join(dir, "pdf")
+	entries, err := os.ReadDir(pdfDir)
+	must(err)
+	for _, entry := range entries {
+		if storageName.MatchString(entry.Name()) {
+			addFile(filepath.Join(pdfDir, entry.Name()))
+		}
+	}
+	return Row{"data_bytes": size, "capacity_bytes": volume.Blocks * uint64(volume.Bsize)}
 }

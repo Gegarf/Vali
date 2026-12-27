@@ -201,7 +201,7 @@ func (a *App) getDocument(w http.ResponseWriter, r *http.Request) any {
 	return result
 }
 func (a *App) patchDoc(w http.ResponseWriter, r *http.Request) any {
-	s, d, b := a.admin(r, true), pathID(r), body(w, r)
+	s, d, b := a.admin(r, true), pathID(r), body(r)
 	for key := range b {
 		if key != "name" && key != "phase_id" {
 			bad("Paramètre de document invalide.")
@@ -290,7 +290,7 @@ func addComment(q Store, s Session, key string, d int64, access, b Row) int64 {
 }
 
 func (a *App) comment(w http.ResponseWriter, r *http.Request) any {
-	s, d, b := a.auth(r, true), pathID(r), body(w, r)
+	s, d, b := a.auth(r, true), pathID(r), body(r)
 	return transact(a.db, func(q Store) any {
 		access := reviewAccess(q, s, d)
 		return Row{"id": addComment(q, s, reviewerKey(r, s), d, access, b)}
@@ -306,7 +306,7 @@ func editableComment(q Store, s Session, key string, c int64) (int64, Row) {
 	return d, access
 }
 func (a *App) editComment(w http.ResponseWriter, r *http.Request) any {
-	s, c, b := a.auth(r, true), pathID(r), body(w, r)
+	s, c, b := a.auth(r, true), pathID(r), body(r)
 	return transact(a.db, func(q Store) any {
 		d, access := editableComment(q, s, reviewerKey(r, s), c)
 		run(q, "UPDATE comments SET body=?,edited_at=? WHERE id=?", clean(b["body"], 6000), now(), c)
@@ -326,7 +326,7 @@ func (a *App) deleteComment(w http.ResponseWriter, r *http.Request) any {
 	})
 }
 func (a *App) decision(w http.ResponseWriter, r *http.Request) any {
-	s, d, b := a.auth(r, true), pathID(r), body(w, r)
+	s, d, b := a.auth(r, true), pathID(r), body(r)
 	return transact(a.db, func(q Store) any {
 		access := reviewAccess(q, s, d)
 		status := str(b["status"])

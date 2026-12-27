@@ -405,7 +405,11 @@ function phaseHTML(f: Phase) {
               dateOnly(d.created_at) +
               " · " +
               count(d.comments, "remarque") +
-              "</small></div>" +
+              "</small>" +
+              (isAdmin() && d.last_email_status === "failed"
+                ? '<small class="mail-failure">Dernier e-mail en échec</small>'
+                : "") +
+              "</div>" +
               pill(d.status) +
               (d.locked ? pill("locked") : "") +
               (isAdmin() && state.project!.access_enabled
@@ -487,7 +491,18 @@ function projectEdit() {
         btn("delete-project", "Supprimer le projet", "trash", "danger"),
     ),
     async (f) => {
-      let v: Record<string, unknown> = Object.fromEntries(f);
+      const v = Object.fromEntries(f);
+      if (
+        String(v.email).trim() !== p.email &&
+        !confirm(
+          "Changer l’adresse e-mail révoquera le lien et les sessions du client et supprimera les envois non effectués. Confirmer le changement ?",
+        )
+      ) {
+        const submit =
+          dialog.querySelector<HTMLButtonElement>('[type="submit"]');
+        if (submit) submit.disabled = false;
+        return;
+      }
       await api("/projects/" + p.id, "PATCH", v);
       dialog.close();
       await openProject(p.id);

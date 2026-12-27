@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 import fs from "node:fs/promises";
+import assert from "node:assert/strict";
 const BASE = process.env.TEST_URL || "http://127.0.0.1:18080";
 const { p, d, adminPassword, clientLink } = JSON.parse(
   await fs.readFile(
@@ -447,6 +448,7 @@ try {
   await c.getByText("Avis corrigé", { exact: true }).waitFor();
   await c.getByRole("button", { name: "Valider la relecture" }).click();
   const clientNote = c.locator("dialog textarea[name=note]");
+  assert.equal(await clientNote.getAttribute("maxlength"), "4000");
   if ((await clientNote.inputValue()) !== "")
     throw Error("La validation annulée a conservé le brouillon");
   await clientNote.fill("Avis global lors de la validation.");
@@ -558,7 +560,31 @@ try {
     .getByRole("link", { name: "Retour à l’accueil", exact: true })
     .click();
   await a.getByRole("heading", { name: "Vos projets" }).waitFor();
+  await a.getByRole("button", { name: "Mode sombre" }).click();
+  assert.equal(await a.locator("html").getAttribute("data-theme"), "dark");
+  await a.reload();
+  await a.getByRole("heading", { name: "Vos projets" }).waitFor();
+  assert.equal(await a.locator("html").getAttribute("data-theme"), "dark");
   await a.locator(".nav-btn[data-action=settings]").click();
+  await a.getByRole("heading", { name: "Identité du portail" }).waitFor();
+  assert.equal(
+    await a
+      .locator(".settings-block .details")
+      .first()
+      .evaluate((panel) => getComputedStyle(panel).backgroundColor),
+    "rgb(43, 35, 30)",
+  );
+  await a.getByRole("button", { name: "Mode clair" }).click();
+  assert.equal(await a.locator("html").getAttribute("data-theme"), "light");
+  assert.equal(
+    await a
+      .getByRole("heading", { name: "À propos de Vali", exact: true })
+      .count(),
+    0,
+  );
+  await a.getByRole("button", { name: "À propos de", exact: true }).click();
+  await a.getByRole("progressbar", { name: /Part du volume/ }).waitFor();
+  await a.getByText(/Mo stockés/).waitFor();
   await a
     .getByRole("heading", { name: "À propos de Vali", exact: true })
     .waitFor();
@@ -566,7 +592,16 @@ try {
   await a
     .getByText("Dernière version stable · v0.9.4", { exact: true })
     .waitFor();
+  await a.getByRole("button", { name: "Général", exact: true }).click();
   await a.getByRole("button", { name: "Modèles d’e-mails" }).click();
+  for (const name of ["document_body", "reminder_body"]) {
+    assert.equal(
+      await a
+        .locator("dialog textarea[name=" + name + "]")
+        .getAttribute("maxlength"),
+      "6000",
+    );
+  }
   await a
     .locator("dialog input[name=reminder_subject]")
     .fill("Rappel navigateur {document}");
@@ -599,7 +634,6 @@ try {
   await a
     .getByRole("heading", { name: "Compte administrateur", exact: true })
     .waitFor();
-  await a.getByRole("heading", { name: "À propos de Vali" }).waitFor();
   await a.getByRole("heading", { name: "Données du portail" }).waitFor();
   await a.getByRole("link", { name: "Exporter les données" }).waitFor();
   await a.screenshot({
@@ -661,6 +695,27 @@ try {
   await a.locator("dialog input[name=confirmation]").fill("SUPPRIMER");
   await a.getByRole("button", { name: "Supprimer définitivement" }).click();
   await a.getByText("Suppression effectuée.", { exact: true }).waitFor();
+  await a.locator('[data-action="project-edit"]').click();
+  const projectEmail = a.locator("dialog input[name=email]");
+  const initialEmail = await projectEmail.inputValue();
+  await projectEmail.fill("nouvelle-adresse@example.com");
+  a.once("dialog", async (confirmation) => {
+    assert.match(confirmation.message(), /révoquera le lien/);
+    await confirmation.dismiss();
+  });
+  await a.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await projectEmail.fill(initialEmail);
+  await a.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await a.getByText("Projet mis à jour.", { exact: true }).waitFor();
+  await a.locator('[data-action="project-edit"]').click();
+  await projectEmail.fill("nouvelle-adresse@example.com");
+  a.once("dialog", (confirmation) => confirmation.accept());
+  await a.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await a
+    .locator(".page-head")
+    .getByText("nouvelle-adresse@example.com")
+    .waitFor();
+  await a.getByText("Accès client verrouillé", { exact: true }).waitFor();
   await a.locator('[data-action="project-edit"]').click();
   await a.getByRole("button", { name: "Supprimer le projet" }).click();
   await a.locator("dialog input[name=confirmation]").fill("SUPPRIMER");

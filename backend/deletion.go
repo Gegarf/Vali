@@ -83,7 +83,7 @@ func (a *App) removeOrphanedPDFs() {
 func (a *App) purge(w http.ResponseWriter, r *http.Request, scope string) {
 	id := pathID(r)
 	func() { a.mu.Lock(); defer a.mu.Unlock(); a.admin(r, true) }()
-	b := body(w, r)
+	b := body(r)
 	if b["confirmation"] != "SUPPRIMER" {
 		bad("Saisissez SUPPRIMER pour confirmer la suppression définitive.")
 	}
@@ -149,7 +149,8 @@ func (a *App) fileDeletionWorker(ctx context.Context) {
 			defer a.mu.Unlock()
 			a.removeDeletedFiles()
 			a.removeOrphanedPDFs()
-			if a.dataRoot != "" {
+			if a.dataRoot != "" && a.archiveMu.TryLock() {
+				defer a.archiveMu.Unlock()
 				cleanupData(a.dataRoot, a.cfg.DataDir)
 			}
 		}()

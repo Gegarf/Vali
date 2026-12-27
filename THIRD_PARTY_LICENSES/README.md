@@ -37,3 +37,8 @@ Licences incluses pour la distribution des exécutables autonomes. PDF.js (pdfjs
 - modernc.org/sqlite v1.64.0 — modernc.org_sqlite/
 - modernc.org/strutil v1.2.1 — modernc.org_strutil/
 - modernc.org/token v1.1.0 — modernc.org_token/
+
+## Polices de l’interface
+
+- [Jost](https://fontsource.org/fonts/jost/about), SIL Open Font License 1.1. Licence dans [Jost-OFL.txt](../web/public/assets/fonts/Jost-OFL.txt).
+- [Outfit](https://fontsource.org/fonts/outfit/about), SIL Open Font License 1.1. Licence dans [Outfit-OFL.txt](../web/public/assets/fonts/Outfit-OFL.txt).

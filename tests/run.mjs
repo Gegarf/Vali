@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, rm, readFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { createServer } from "node:net";
+import { createConnection, createServer } from "node:net";
 import { once } from "node:events";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -62,6 +62,24 @@ try {
     );
   }
   console.log("Ressources PDF.js embarquées : OK");
+  const index = await fetch(base);
+  assert.doesNotMatch(index.headers.get("content-security-policy"), /typekit/i);
+  for (const [family, filename] of [
+    ["Jost", "jost"],
+    ["Outfit", "outfit"],
+  ]) {
+    const font = await fetch(base + "/assets/fonts/" + filename + ".woff2");
+    assert.equal(font.status, 200);
+    assert.equal(
+      Buffer.from(await font.arrayBuffer())
+        .subarray(0, 4)
+        .toString(),
+      "wOF2",
+    );
+    const license = await fetch(base + "/assets/fonts/" + family + "-OFL.txt");
+    assert.equal(license.status, 200);
+    assert.match(await license.text(), /SIL OPEN FONT LICENSE/);
+  }
   assert.equal(
     (await (await fetch(base + "/api/setup")).json()).required,
     true,
@@ -147,6 +165,35 @@ try {
     const [code] = await once(p, "exit");
     assert.equal(code, 0, file);
   };
+  if (!process.argv.includes("--browser")) {
+    const slowJSON = async (path) => {
+      const socket = createConnection(port, "127.0.0.1");
+      socket.setTimeout(8000, () => socket.destroy(Error("Délai JSON absent")));
+      let raw = "";
+      socket.on("data", (chunk) => {
+        raw += chunk.toString();
+      });
+      const closed = once(socket, "close");
+      await once(socket, "connect");
+      socket.write(
+        "POST " +
+          path +
+          " HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1024\r\nContent-Type: application/json\r\n\r\n{",
+      );
+      await closed;
+      assert.match(raw, /^HTTP\/1\.1 408 /);
+    };
+    const deadlines = [
+      slowJSON("/api/login"),
+      slowJSON("/api/settings/smtp/test"),
+    ];
+    const api = await fetch(base + "/api/setup", {
+      signal: AbortSignal.timeout(2000),
+    });
+    assert.equal(api.status, 200);
+    await Promise.all(deadlines);
+    console.log("Corps JSON lents et délai de lecture : OK");
+  }
   await run("tests/smoke.mjs");
   const db = new DatabaseSync(join(work, "data", "vali-go.sqlite3"));
   try {

@@ -3,6 +3,7 @@ package main
 import (
 	"archive/tar"
 	"compress/gzip"
+	"database/sql"
 	"io"
 	"os"
 	"path/filepath"
@@ -37,7 +38,7 @@ func TestCompleteDataArchive(t *testing.T) {
 	smtp := []byte(`{"Host":"smtp.example.test","Password":"private"}`)
 	must(os.WriteFile(filepath.Join(data, "smtp.json"), smtp, 0600))
 	output := filepath.Join(t.TempDir(), "data.tar.gz")
-	if err := createDataArchive(data, output); err != nil {
+	if err := testDataArchive(db, data, output); err != nil {
 		t.Fatal(err)
 	}
 	if err := verifyDataArchive(output); err != nil {
@@ -109,7 +110,7 @@ func TestCompleteDataArchive(t *testing.T) {
 	if _, err = restored.Exec("UPDATE comments SET page=2"); err == nil {
 		t.Fatal("le repère d'une remarque doit rester lié à sa page")
 	}
-	if createDataArchive(data, output) == nil {
+	if testDataArchive(db, data, output) == nil {
 		t.Fatal("écrasement d’une sauvegarde existante")
 	}
 	// Even a same-sized alteration must be detected during the restore check.
@@ -118,7 +119,7 @@ func TestCompleteDataArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	altered := filepath.Join(t.TempDir(), "altered.tar.gz")
-	if err = createDataArchive(data, altered); err != nil {
+	if err = testDataArchive(db, data, altered); err != nil {
 		t.Fatal(err)
 	}
 	if verifyDataArchive(altered) == nil {
@@ -163,4 +164,14 @@ func verifyDataArchive(path string) (err error) {
 	}
 	defer os.RemoveAll(temp)
 	return extractDataArchive(path, temp)
+}
+
+func testDataArchive(db *sql.DB, data, output string) error {
+	snapshot, err := os.MkdirTemp(filepath.Dir(output), ".snapshot-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(snapshot)
+	snapshotData(db, data, snapshot)
+	return writeDataArchive(snapshot, output)
 }

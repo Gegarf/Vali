@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
@@ -21,8 +23,8 @@ import (
 	"time"
 )
 
-// Version is set by the release build (go build -ldflags '-X main.version=1.0.0').
-var version = "1.0.0"
+// Version is set by the release build (go build -ldflags '-X main.version=1.0.1').
+var version = "1.0.1"
 
 //go:embed all:dist/web
 var webFiles embed.FS
@@ -32,14 +34,39 @@ type App struct {
 	db         *sql.DB
 	mu         sync.Mutex
 	dataGate   sync.RWMutex
+	archiveMu  sync.Mutex
 	dataRoot   string
 	uploadSlot chan struct{}
 }
 type jsonHandler func(http.ResponseWriter, *http.Request) any
 
 func ok() Row { return Row{"ok": true} }
-func body(w http.ResponseWriter, r *http.Request) Row {
-	r.Body = http.MaxBytesReader(w, r.Body, 1024*1024)
+
+// Read JSON request bodies before taking any application lock.
+func bufferJSON(w http.ResponseWriter, r *http.Request) {
+	const limit = 1 << 20
+	if r.ContentLength > limit {
+		fail(413, "Corps de la requête trop volumineux.")
+	}
+	controller := http.NewResponseController(w)
+	_ = controller.SetReadDeadline(time.Now().Add(5 * time.Second))
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+	if err != nil {
+		w.Header().Set("Connection", "close")
+		var size *http.MaxBytesError
+		var timeout net.Error
+		if errors.As(err, &size) {
+			fail(413, "Corps de la requête trop volumineux.")
+		}
+		if errors.As(err, &timeout) && timeout.Timeout() {
+			fail(408, "Délai de lecture de la requête dépassé.")
+		}
+		bad("Données invalides.")
+	}
+	_ = controller.SetReadDeadline(time.Time{})
+	r.Body = io.NopCloser(bytes.NewReader(raw))
+}
+func body(r *http.Request) Row {
 	dec := json.NewDecoder(r.Body)
 	v := Row{}
 	if err := dec.Decode(&v); err != nil || v == nil {
@@ -81,7 +108,7 @@ func recoverHTTP(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net; font-src 'self' data: https://use.typekit.net; img-src 'self' data: blob: https://p.typekit.net; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			w.Header().Set("Cache-Control", "private, no-store")
 		}
@@ -102,7 +129,12 @@ func (a *App) route(m *http.ServeMux, pattern string, h jsonHandler) {
 func (a *App) handler() http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		if e := a.db.PingContext(r.Context()); e != nil {
+		err := func() error {
+			a.mu.Lock()
+			defer a.mu.Unlock()
+			return a.db.PingContext(r.Context())
+		}()
+		if err != nil {
 			http.Error(w, "indisponible", 503)
 			return
 		}
@@ -129,7 +161,12 @@ func (a *App) handler() http.Handler {
 	serveIndex := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_ = indexTemplate.Execute(w, struct{ Name, Studio string }{portalName(a.db), studioName(a.db)})
+		identity := func() struct{ Name, Studio string } {
+			a.mu.Lock()
+			defer a.mu.Unlock()
+			return struct{ Name, Studio string }{portalName(a.db), studioName(a.db)}
+		}()
+		_ = indexTemplate.Execute(w, identity)
 	}
 	m.HandleFunc("GET /{$}", serveIndex)
 	m.HandleFunc("GET /projet", serveIndex)
@@ -155,10 +192,15 @@ func (a *App) handler() http.Handler {
 		assets.ServeHTTP(w, r)
 	})
 	return recoverHTTP(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/settings/import" || r.URL.Path == "/api/settings/export" {
-			a.dataGate.Lock()
-			defer a.dataGate.Unlock()
-		} else {
+		_, pattern := m.Handler(r)
+		switch pattern {
+		case "POST /api/settings/import", "GET /api/settings/export", "GET /health":
+			// These handlers manage their own locking.
+		default:
+			if pattern != "" && pattern != "POST /api/phases/{id}/documents" &&
+				(r.Method == http.MethodPost || r.Method == http.MethodPatch || r.Method == http.MethodDelete) {
+				bufferJSON(w, r)
+			}
 			a.dataGate.RLock()
 			defer a.dataGate.RUnlock()
 		}

@@ -132,6 +132,21 @@ async function run() {
     project.phases.map((f) => f.name),
     templates,
   );
+  await admin.call(
+    "/phases/" + project.phases[0].id,
+    "PATCH",
+    {
+      name: templates[1],
+      position: 99,
+    },
+    409,
+  );
+  const unchanged = (await admin.call("/projects/" + p.id)).phases[0];
+  assert.equal(unchanged.name, templates[0]);
+  assert.equal(unchanged.position, 1);
+  await admin.call("/phases/" + project.phases[0].id, "PATCH", {
+    name: templates[0],
+  });
   await admin.call("/phases/" + project.phases[0].id, "PATCH", {
     name: "Autre nom",
   });
@@ -609,6 +624,26 @@ async function run() {
     403,
   );
   const models = await admin.call("/settings/email-templates");
+  const longBody = "a".repeat(5994) + "{lien}";
+  await admin.call("/settings/email-templates", "PATCH", {
+    ...models,
+    document_body: longBody,
+    reminder_body: longBody,
+  });
+  assert.equal(
+    (await admin.call("/settings/email-templates")).document_body.length,
+    6000,
+  );
+  await admin.call(
+    "/settings/email-templates",
+    "PATCH",
+    {
+      ...models,
+      document_body: longBody + "a",
+    },
+    400,
+  );
+  await guest.call("/settings/email-templates", "PATCH", models, 403);
   await admin.call("/settings/email-templates", "PATCH", {
     ...models,
     reminder_subject: "Rappel {document}",
@@ -634,6 +669,12 @@ async function run() {
     403,
   );
   await guest.call("/settings/version", "GET", undefined, 403);
+  const storage = await admin.call("/settings/storage");
+  assert.ok(storage.data_bytes > 0);
+  assert.ok(storage.capacity_bytes >= storage.data_bytes);
+  await guest.call("/settings/storage", "GET", undefined, 403);
+  await anonymous.call("/settings/storage", "GET", undefined, 401);
+  await admin.call("/settings/storage?preview=" + p.id, "GET", undefined, 403);
   await guest.call("/settings/export", "GET", undefined, 403);
   await guest.call("/settings/import", "POST", {}, 403);
   let second = new FormData();

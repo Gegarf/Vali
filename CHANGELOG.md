@@ -1,5 +1,13 @@
 # Historique
 
+## 1.0.1 — Disponibilité et confort de lecture
+
+- Limite de 1 Mio et délai de cinq secondes pour les corps JSON, lus avant les verrous.
+- Compression, transfert et vérification des archives en dehors du verrou exclusif. L’import revérifie la session avant la bascule.
+- Confirmation du changement d’adresse client, noms de phase uniques par projet et indication du dernier échec d’e-mail réservée au studio.
+- Modèles d’e-mails de 6 000 caractères, polices libres hébergées localement et thème sombre mémorisé par onglet.
+- Onglet À propos de avec version installée et occupation du volume. Téléchargement de l’image Docker à la demande lors des mises à jour.
+
 ## 1.0.0 — Première version stable
 
 - Schéma SQLite initial 1 et migrations numérotées transactionnelles. Les bases prototypes sont refusées.

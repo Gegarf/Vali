@@ -21,6 +21,7 @@ import {
   studioName,
   textarea,
   toast,
+  themeButton,
 } from "./core";
 import { openProject, refreshReviewAlerts } from "./projects";
 
@@ -42,9 +43,7 @@ function loadPDFJs() {
 let commentWidth = 340;
 
 try {
-  const saved = JSON.parse(
-    localStorage.getItem("vali-display") || "null",
-  );
+  const saved = JSON.parse(localStorage.getItem("vali-display") || "null");
   if (
     saved &&
     Number.isInteger(saved.width) &&
@@ -219,6 +218,7 @@ function viewerHead() {
     pill(d.decisions[0]?.status || "review") +
     (previewing() ? '<span class="pill">Aperçu client</span>' : "") +
     (d.locked ? pill("locked") : "") +
+    themeButton() +
     "</div>"
   );
 }

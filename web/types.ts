@@ -37,6 +37,7 @@ export interface DocumentSummary {
   comments: number;
   status: ReviewStatus;
   email_sent?: number;
+  last_email_status?: "failed";
 }
 export interface Phase {
   id: number;

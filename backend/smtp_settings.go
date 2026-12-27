@@ -29,7 +29,7 @@ func (a *App) getSMTP(w http.ResponseWriter, r *http.Request) any {
 }
 func (a *App) saveSMTP(w http.ResponseWriter, r *http.Request) any {
 	u := a.admin(r, true)
-	b := body(w, r)
+	b := body(r)
 	s := a.cfg.smtpSettings()
 	s.Host = optionalText(b["host"], 253)
 	s.Port = optionalText(b["port"], 5)
@@ -73,7 +73,7 @@ func (a *App) testSMTP(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		a.admin(r, true)
-		recipient = email(body(w, r)["email"])
+		recipient = email(body(r)["email"])
 		cfg = a.cfg.smtpSettings()
 		if cfg.Host == "" {
 			bad("Configurez SMTP avant le test.")

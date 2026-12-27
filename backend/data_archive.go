@@ -3,6 +3,7 @@ package main
 import (
 	"archive/tar"
 	"compress/gzip"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,35 +16,28 @@ import (
 	"strings"
 )
 
-// createDataArchive snapshots SQLite with VACUUM INTO and archives only the immutable
-// original PDFs referenced by that snapshot.
-// A partial archive is never published.
-func createDataArchive(dataDir, output string) (err error) {
-	defer func() {
-		if e := recover(); e != nil {
-			err = fmt.Errorf("export: %v", e)
+// Snapshot SQLite and retain the immutable files on the same volume.
+func snapshotData(db *sql.DB, dataDir, snapshot string) {
+	run(db, "VACUUM INTO ?", filepath.Join(snapshot, databaseName))
+	must(os.Mkdir(filepath.Join(snapshot, "pdf"), 0700))
+	for _, d := range list(db, "SELECT storage FROM documents") {
+		name := str(d["storage"])
+		if !storageName.MatchString(name) {
+			panic("Nom PDF invalide.")
 		}
-	}()
-	defer lockDataFiles(dataDir, false)()
-	db := openExistingDB(dataDir)
-	defer db.Close()
-	parent := filepath.Dir(output)
-	temp, err := os.MkdirTemp(parent, ".snapshot-")
-	if err != nil {
-		return err
+		path := filepath.Join("pdf", name)
+		must(os.Link(filepath.Join(dataDir, path), filepath.Join(snapshot, path)))
 	}
-	defer os.RemoveAll(temp)
-	snapshot := filepath.Join(temp, databaseName)
-	// Bind the path as a parameter, so filenames are never SQL expressions.
-	run(db, "VACUUM INTO ?", snapshot)
-	snap := openDB(snapshot)
-	defer snap.Close()
-	docs := list(snap, "SELECT storage FROM documents ORDER BY id")
-	if _, e := os.Stat(output); !os.IsNotExist(e) {
-		return fmt.Errorf("fichier d’export déjà présent ou inaccessible")
+	// These settings are published atomically and never modified in place.
+	for _, name := range []string{"smtp.json", "share.key"} {
+		if err := os.Link(filepath.Join(dataDir, name), filepath.Join(snapshot, name)); err != nil && !os.IsNotExist(err) {
+			must(err)
+		}
 	}
-	tempOutput := filepath.Join(temp, "archive.tar.gz")
-	file, err := os.OpenFile(tempOutput, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+}
+
+func writeDataArchive(snapshot, output string) error {
+	file, err := os.OpenFile(output, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return err
 	}
@@ -77,26 +71,18 @@ func createDataArchive(dataDir, output string) (err error) {
 		_, e = io.Copy(tw, f)
 		return e
 	}
-	if err = add(databaseName, snapshot); err != nil {
+	err = filepath.WalkDir(snapshot, func(path string, entry os.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		name, err := filepath.Rel(snapshot, path)
+		if err != nil {
+			return err
+		}
+		return add(filepath.ToSlash(name), path)
+	})
+	if err != nil {
 		return err
-	}
-	for _, d := range docs {
-		s := str(d["storage"])
-		if !storageName.MatchString(s) {
-			return fmt.Errorf("nom PDF invalide")
-		}
-		if err = add("pdf/"+s, filepath.Join(dataDir, "pdf", s)); err != nil {
-			return err
-		}
-	}
-	for _, name := range []string{"smtp.json", "share.key"} {
-		path := filepath.Join(dataDir, name)
-		if _, e := os.Stat(path); os.IsNotExist(e) {
-			continue
-		}
-		if err = add(name, path); err != nil {
-			return err
-		}
 	}
 	if err = tw.Close(); err != nil {
 		return err
@@ -104,17 +90,7 @@ func createDataArchive(dataDir, output string) (err error) {
 	if err = gz.Close(); err != nil {
 		return err
 	}
-	if err = file.Sync(); err != nil {
-		return err
-	}
-	if err = file.Close(); err != nil {
-		return err
-	}
-	// Link is atomic and refuses to replace an older archive, then temp is removed.
-	if err = os.Link(tempOutput, output); err != nil {
-		return err
-	}
-	return nil
+	return file.Close()
 }
 
 // Restore into an empty staging directory. Never replace an active database.
@@ -244,31 +220,51 @@ func cleanupData(root, active string) {
 	}
 }
 
-func (a *App) exportData(w http.ResponseWriter, r *http.Request) {
-	a.admin(r, false)
-	root := a.dataRoot
-	if root == "" {
-		root = a.cfg.DataDir
+func (a *App) archiveRoot(r *http.Request, write bool) string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.admin(r, write)
+	if a.dataRoot != "" {
+		return a.dataRoot
 	}
+	return a.cfg.DataDir
+}
+
+func (a *App) exportData(w http.ResponseWriter, r *http.Request) {
+	root := a.archiveRoot(r, false)
+	if !a.archiveMu.TryLock() {
+		fail(409, "Un transfert de données est déjà en cours.")
+	}
+	defer a.archiveMu.Unlock()
 	dir, err := os.MkdirTemp(root, ".archive-")
 	must(err)
 	defer os.RemoveAll(dir)
+	snapshot := filepath.Join(dir, "snapshot")
+	must(os.Mkdir(snapshot, 0700))
+	func() {
+		a.dataGate.Lock()
+		defer a.dataGate.Unlock()
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.admin(r, false)
+		snapshotData(a.db, a.cfg.DataDir, snapshot)
+	}()
 	path := filepath.Join(dir, "vali.tar.gz")
-	must(createDataArchive(a.cfg.DataDir, path))
+	must(writeDataArchive(snapshot, path))
 	w.Header().Set("Content-Type", "application/gzip")
 	w.Header().Set("Content-Disposition", `attachment; filename="vali-donnees-`+now()[:10]+`.tar.gz"`)
 	http.ServeFile(w, r, path)
 }
 
 func (a *App) importData(w http.ResponseWriter, r *http.Request) {
-	a.admin(r, true)
+	root := a.archiveRoot(r, true)
 	if r.Header.Get("X-Vali-Confirmation") != "IMPORTER" {
 		bad("Confirmez le remplacement des données.")
 	}
-	root := a.dataRoot
-	if root == "" {
-		root = a.cfg.DataDir
+	if !a.archiveMu.TryLock() {
+		fail(409, "Un transfert de données est déjà en cours.")
 	}
+	defer a.archiveMu.Unlock()
 	dir, err := os.MkdirTemp(root, "import-")
 	must(err)
 	committed := false
@@ -291,8 +287,6 @@ func (a *App) importData(w http.ResponseWriter, r *http.Request) {
 	if err := extractDataArchive(file.Name(), dir); err != nil {
 		bad("Archive invalide ou incompatible.")
 	}
-	cfg := a.cfg
-	cfg.DataDir = dir
 	// Verify the exact schema, including the immutability triggers.
 	db := openExistingDB(dir)
 	defer func() {
@@ -301,9 +295,14 @@ func (a *App) importData(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 	const schemaQuery = "SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY name"
-	if !reflect.DeepEqual(list(db, schemaQuery), list(a.db, schemaQuery)) {
-		bad("Schéma SQLite incompatible.")
-	}
+	importedSchema := list(db, schemaQuery)
+	func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if !reflect.DeepEqual(importedSchema, list(a.db, schemaQuery)) {
+			bad("Schéma SQLite incompatible.")
+		}
+	}()
 	hash := str(one(db, "SELECT value FROM settings WHERE key='admin_hash'")["value"])
 	if !hashFormat.MatchString(hash) {
 		bad("Compte administrateur invalide.")
@@ -347,12 +346,19 @@ func (a *App) importData(w http.ResponseWriter, r *http.Request) {
 	must(err)
 	must(pointer.Sync())
 	must(pointer.Close())
-	must(os.Rename(pointer.Name(), filepath.Join(root, "active-data")))
-	committed = true
-	old := a.db
-	a.db = db
-	a.cfg = cfg
-	_ = old.Close()
+	func() {
+		a.dataGate.Lock()
+		defer a.dataGate.Unlock()
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.admin(r, true)
+		must(os.Rename(pointer.Name(), filepath.Join(root, "active-data")))
+		committed = true
+		old := a.db
+		a.db = db
+		a.cfg.DataDir = dir
+		_ = old.Close()
+	}()
 	rootFD, err := os.Open(root)
 	if err == nil {
 		err = rootFD.Sync()

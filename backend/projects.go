@@ -16,6 +16,7 @@ FROM projects p ORDER BY p.created_at DESC`
 const docSummarySQL = `SELECT d.id,d.phase_id,d.name,d.pages,d.size,d.created_at,` + reviewLockedSQL + ` AS locked,
 (SELECT COUNT(*) FROM comments m WHERE m.document_id=d.id) AS comments,
 EXISTS(SELECT 1 FROM notifications n WHERE n.document_id=d.id AND n.status='sent') AS email_sent,
+(SELECT n.status FROM notifications n WHERE n.document_id=d.id ORDER BY n.id DESC LIMIT 1) AS last_email_status,
 ` + reviewStatusSQL + ` AS status FROM documents d`
 
 func (a *App) registerProjects(m *http.ServeMux) {
@@ -74,7 +75,7 @@ func (a *App) registerProjects(m *http.ServeMux) {
 	m.HandleFunc("DELETE /api/phases/{id}", a.purgePhase)
 }
 func (a *App) createProject(w http.ResponseWriter, r *http.Request) any {
-	s, b := a.admin(r, true), body(w, r)
+	s, b := a.admin(r, true), body(r)
 	if portalName(a.db) == "" || studioName(a.db) == "" {
 		fail(409, "Configurez d’abord l’identité du portail.")
 	}
@@ -103,6 +104,9 @@ func (a *App) getProject(w http.ResponseWriter, r *http.Request) any {
 		if s.Role != "admin" {
 			delete(doc, "email_sent")
 		}
+		if s.Role != "admin" || doc["last_email_status"] != "failed" {
+			delete(doc, "last_email_status")
+		}
 		byPhase[phaseID] = append(byPhase[phaseID], doc)
 	}
 	visible := make([]Row, 0, len(phases))
@@ -120,7 +124,7 @@ func (a *App) getProject(w http.ResponseWriter, r *http.Request) any {
 	return project
 }
 func (a *App) patchProject(w http.ResponseWriter, r *http.Request) any {
-	s, p, b := a.admin(r, true), pathID(r), body(w, r)
+	s, p, b := a.admin(r, true), pathID(r), body(r)
 	projectAccess(a.db, s, p)
 	return transact(a.db, func(q Store) any {
 		if v, ok := b["name"]; ok {
@@ -139,7 +143,7 @@ func (a *App) patchProject(w http.ResponseWriter, r *http.Request) any {
 	})
 }
 func (a *App) createPhase(w http.ResponseWriter, r *http.Request) any {
-	s, p, b := a.admin(r, true), pathID(r), body(w, r)
+	s, p, b := a.admin(r, true), pathID(r), body(r)
 	projectAccess(a.db, s, p)
 	name := clean(b["name"], 160)
 	return transact(a.db, func(q Store) any {
@@ -156,12 +160,15 @@ func (a *App) createPhase(w http.ResponseWriter, r *http.Request) any {
 	})
 }
 func (a *App) patchPhase(w http.ResponseWriter, r *http.Request) any {
-	s, f, b := a.admin(r, true), pathID(r), body(w, r)
+	s, f, b := a.admin(r, true), pathID(r), body(r)
 	phase := one(a.db, "SELECT project_id FROM phases WHERE id=?", f)
 	p := phase["project_id"]
 	return transact(a.db, func(q Store) any {
 		if v, ok := b["name"]; ok {
 			name := clean(v, 160)
+			if first(q, "SELECT 1 FROM phases WHERE project_id=? AND name=? AND id<>?", p, name, f) != nil {
+				fail(409, "Cette phase est déjà présente dans le projet.")
+			}
 			run(q, "UPDATE phases SET name=? WHERE id=?", name, f)
 		}
 		if v, ok := b["position"]; ok {

@@ -138,7 +138,7 @@ func (a *App) issueSession(w http.ResponseWriter, r *http.Request, s Session, ex
 }
 
 func (a *App) login(w http.ResponseWriter, r *http.Request) any {
-	b := body(w, r)
+	b := body(r)
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		ip = r.RemoteAddr
@@ -172,7 +172,7 @@ func (a *App) setupAdmin(w http.ResponseWriter, r *http.Request) any {
 	if r.Header.Get("Content-Type") != "application/json" {
 		fail(415, "Requête JSON requise.")
 	}
-	b := body(w, r)
+	b := body(r)
 	p := confirmedPassword(b)
 	replacement := hashPassword(p)
 	transact(a.db, func(q Store) any {
@@ -288,7 +288,7 @@ func setAdminPasswordHash(q Store, replacement string) {
 // revoked in the same transaction, but client sessions remain untouched.
 func (a *App) changeAdminPassword(w http.ResponseWriter, r *http.Request) any {
 	s := a.admin(r, true)
-	b := body(w, r)
+	b := body(r)
 	throttle(a.db, "admin-password-change", 10)
 	h := one(a.db, "SELECT value FROM settings WHERE key='admin_hash'")
 	if !verifyPassword(b["current_password"], str(h["value"])) {

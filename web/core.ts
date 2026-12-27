@@ -1,13 +1,5 @@
 import type { State } from "./types";
 
-// Les polices de la marque se chargent sans bloquer l'accès aux documents.
-for (const kit of ["urf5cpw", "ded6udt"]) {
-  const fonts = document.createElement("link");
-  fonts.rel = "stylesheet";
-  fonts.href = "https://use.typekit.net/" + kit + ".css";
-  document.head.append(fonts);
-}
-
 function $(s: "#dialog"): HTMLDialogElement;
 
 function $(s: "#loginForm"): HTMLFormElement;
@@ -101,6 +93,8 @@ const es = (s: unknown) =>
 const paths = {
   folder:
     '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  moon: '<path d="M20.9 13.3A9 9 0 0 1 10.7 3.1a9 9 0 1 0 10.2 10.2Z"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
@@ -295,6 +289,37 @@ function copy(txt: string) {
   else window.prompt("Copiez ce texte :", txt);
 }
 
+function setTheme(dark: boolean) {
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const toggle = document.querySelector('[data-action="toggle-theme"]');
+  if (toggle) toggle.outerHTML = themeButton();
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", dark ? "#201a16" : "#ffffff");
+}
+setTheme(sessionStorage.getItem("vali-theme") === "dark");
+
+function themeButton() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  const label = dark ? "Mode clair" : "Mode sombre";
+  return btn(
+    "toggle-theme",
+    "",
+    dark ? "sun" : "moon",
+    "icon theme-toggle",
+    'title="' + label + '" aria-label="' + label + '"',
+  );
+}
+
+function toggleTheme() {
+  const dark = document.documentElement.dataset.theme !== "dark";
+  sessionStorage.setItem("vali-theme", dark ? "dark" : "light");
+  setTheme(dark);
+  document
+    .querySelector<HTMLButtonElement>('[data-action="toggle-theme"]')
+    ?.focus();
+}
+
 function shell(content: string, crumb = "", view = "dashboard") {
   state.view = view;
   const displayName = previewing()
@@ -344,13 +369,15 @@ function shell(content: string, crumb = "", view = "dashboard") {
     ) +
     '</div></aside><div class="content"><header class="topbar"><div class="crumb">' +
     crumb +
-    '</div><span class="pill">' +
+    '</div><div class="row"><span class="pill">' +
     (previewing()
       ? "Aperçu client · Lecture seule"
       : isAdmin()
         ? "Administration"
         : "Espace client") +
-    '</span></header><div class="mainpad">' +
+    "</span>" +
+    themeButton() +
+    '</div></header><div class="mainpad">' +
     content +
     "</div></div></div>";
 }
@@ -432,13 +459,20 @@ function field(name: string, label: string, value: unknown = "", attrs = "") {
   );
 }
 
-function textarea(name: string, label: string, value: unknown = "") {
+function textarea(
+  name: string,
+  label: string,
+  value: unknown = "",
+  maxLength = 4000,
+) {
   return (
     "<label>" +
     es(label) +
     '<textarea name="' +
     name +
-    '" maxlength="4000">' +
+    '" maxlength="' +
+    maxLength +
+    '">' +
     es(value) +
     "</textarea></label>"
   );
@@ -477,5 +511,7 @@ export {
   shell,
   state,
   textarea,
+  themeButton,
+  toggleTheme,
   toast,
 };

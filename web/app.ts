@@ -36,6 +36,8 @@ import {
   setSessionEnded,
   state,
   toast,
+  themeButton,
+  toggleTheme,
 } from "./core";
 import type { Auth, Created, Project, Settings } from "./types";
 import {
@@ -72,7 +74,9 @@ function loginPage(initial = false) {
   state.view = "login";
   if (clientPage()) {
     app.innerHTML =
-      '<div class="login"><div class="login-left">' +
+      '<div class="login">' +
+      themeButton() +
+      '<div class="login-left">' +
       brand() +
       '<section class="login-form"><div class="eyebrow">Votre espace projet</div><h1>Accès au projet</h1><p>Votre lien a été révoqué ou votre session est terminée. Ouvrez votre lien privé reçu par e-mail ou demandez-en un nouveau à ' +
       es(studioName || "l’administrateur du portail") +
@@ -80,7 +84,9 @@ function loginPage(initial = false) {
     return;
   }
   app.innerHTML =
-    '<div class="login"><div class="login-left">' +
+    '<div class="login">' +
+    themeButton() +
+    '<div class="login-left">' +
     brand() +
     '<section class="login-form"><div class="eyebrow">' +
     "Espace administration" +
@@ -130,7 +136,9 @@ function loginPage(initial = false) {
 function identitySetupPage() {
   state.view = "setup-identity";
   app.innerHTML =
-    '<div class="login"><div class="login-left">' +
+    '<div class="login">' +
+    themeButton() +
+    '<div class="login-left">' +
     brand() +
     '<section class="login-form"><div class="eyebrow">Configuration initiale</div>' +
     "<h1>Personnalisez votre portail.</h1><p>Choisissez le nom affiché du portail et celui de votre organisation.</p>" +
@@ -235,6 +243,12 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
     case "dashboard":
       await dashboard();
       break;
+    case "toggle-theme":
+      toggleTheme();
+      break;
+    case "settings-about":
+      await settings(true);
+      break;
     case "settings":
       await settings();
       break;
@@ -327,7 +341,7 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
       changeIdentity();
       break;
     case "check-version":
-      await checkVersion();
+      await checkVersion(true);
       break;
     case "import-data":
       importDataModal();

@@ -21,6 +21,40 @@ import {
 } from "./core";
 import { closePDF } from "./viewer";
 
+type VersionCheck = { latest: string; available: boolean };
+type StorageUsage = { data_bytes: number; capacity_bytes: number };
+let versionCheck: Promise<VersionCheck | null> | undefined;
+
+function requestVersion() {
+  return api<VersionCheck>("/settings/version").catch(() => null);
+}
+
+function storagePanel(storage: StorageUsage | null) {
+  const format = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+  const fraction =
+    storage && storage.capacity_bytes > 0
+      ? Math.min(1, storage.data_bytes / storage.capacity_bytes)
+      : 0;
+  const percent =
+    fraction > 0 && fraction < 0.0001
+      ? "< 0,01"
+      : format.format(fraction * 100);
+  return (
+    '<section class="details"><h2>Stockage</h2>' +
+    (storage
+      ? "<p>" +
+        format.format(storage.data_bytes / 1e6) +
+        " Mo stockés · " +
+        es(percent) +
+        " % de la capacité du volume</p>" +
+        '<progress class="storage-progress" aria-label="Part du volume occupée par les données de Vali" max="1" value="' +
+        fraction +
+        '"></progress>'
+      : '<p class="muted">Mesure du stockage indisponible.</p>') +
+    "</section>"
+  );
+}
+
 function aboutPanel(s: Settings) {
   return (
     '<section class="details settings-about"><div class="row"><div class="brand-mark">V</div><div><h2>À propos de Vali</h2><small>Portail de relecture PDF</small></div></div>' +
@@ -34,7 +68,7 @@ function aboutPanel(s: Settings) {
   );
 }
 
-async function checkVersion() {
+async function checkVersion(force = false) {
   const panel = document.querySelector<HTMLElement>("#versionStatus");
   const detail = document.querySelector<HTMLElement>("#versionDetail");
   if (!panel || !detail) return;
@@ -46,9 +80,9 @@ async function checkVersion() {
   panel.textContent = "Vérification…";
   detail.textContent = "";
   try {
-    const result = await api<{ latest: string; available: boolean }>(
-      "/settings/version",
-    );
+    if (force || !versionCheck) versionCheck = requestVersion();
+    const result = await versionCheck;
+    if (!result) throw Error();
     panel.className = "pill " + (result.available ? "changes" : "approved");
     panel.textContent = result.available ? "Mise à jour disponible" : "À jour";
     detail.textContent = "Dernière version stable · v" + result.latest;
@@ -153,14 +187,14 @@ async function emailTemplatesModal() {
           t.document_subject,
           'required maxlength="300"',
         ) +
-        textarea("document_body", "Message", t.document_body) +
+        textarea("document_body", "Message", t.document_body, 6000) +
         field(
           "reminder_subject",
           "Relance — objet",
           t.reminder_subject,
           'required maxlength="300"',
         ) +
-        textarea("reminder_body", "Message", t.reminder_body),
+        textarea("reminder_body", "Message", t.reminder_body, 6000),
     ),
     async (data) => {
       await api("/settings/email-templates", "PATCH", Object.fromEntries(data));
@@ -233,10 +267,14 @@ async function notifyModal(id: number) {
   select.onchange = () => void refresh();
 }
 
-async function settings() {
+async function settings(about = false) {
   closePDF();
   const token = state.renderToken;
-  const s = await api<Settings>("/settings");
+  if (!about || !versionCheck) versionCheck = requestVersion();
+  const [s, storage] = await Promise.all([
+    api<Settings>("/settings"),
+    about ? api<StorageUsage>("/settings/storage").catch(() => null) : null,
+  ]);
   if (token !== state.renderToken) return;
   setPortalName(s.portal_name);
   setStudioName(s.studio_name);
@@ -245,43 +283,65 @@ async function settings() {
     '<div class="page-head"><div><h1>Paramètres</h1><p>Configuration de votre portail ' +
       es(portalName) +
       ".</p></div>" +
-      '</div><div class="settings-block"><section class="details"><div class="row">' +
-      icon("edit") +
-      '<h2>Identité du portail</h2></div><div class="rule"></div><div class="identity-summary"><img class="studio-logo" src="/logo" alt="Logo de l’organisation"><dl><dt>Nom du portail</dt><dd>' +
-      es(portalName) +
-      "</dd><dt>Organisation</dt><dd>" +
-      es(studioName) +
-      '</dd></dl></div><div class="row">' +
-      btn("identity", "Modifier l’identité", "edit") +
-      "</div>" +
-      '</section><section class="details"><div class="row">' +
-      icon("lock") +
-      '<h2>Compte administrateur</h2></div><div class="rule"></div>' +
-      btn("admin-password", "Modifier le mot de passe administrateur", "lock") +
-      '</section><section class="details"><div class="row">' +
-      icon("mail") +
-      '<h2>E-mails</h2></div><div class="rule"></div><p>SMTP : ' +
-      (s.smtp_configured
-        ? '<span class="pill approved">Configuré</span>'
-        : '<span class="pill changes">Non configuré</span>') +
-      '</p><div class="settings-actions" style="margin-top:12px">' +
-      btn("smtp-settings", "Configurer SMTP", "mail") +
-      (s.smtp_configured ? btn("smtp-test", "Tester SMTP", "check") : "") +
-      btn("email-templates", "Modèles d’e-mails", "edit") +
-      '</div></section><section class="details"><div class="row">' +
-      icon("download") +
-      '<h2>Données du portail</h2></div><div class="rule"></div><p>Transférez l’ensemble des projets, PDF, commentaires et réglages dans une archive.</p>' +
-      '<div class="settings-actions"><a class="btn primary" href="/api/settings/export">' +
-      icon("download") +
-      "Exporter les données</a>" +
-      btn("import-data", "Importer une archive", "upload") +
-      "</div><small>L’archive contient des informations confidentielles, dont les secrets SMTP et les clés de partage.</small></section>" +
-      aboutPanel(s) +
+      '</div><nav class="settings-tabs" aria-label="Sections des paramètres">' +
+      btn(
+        "settings",
+        "Général",
+        "",
+        about ? "" : "primary",
+        about ? "" : 'aria-current="page"',
+      ) +
+      btn(
+        "settings-about",
+        "À propos de",
+        "",
+        about ? "primary" : "",
+        about ? 'aria-current="page"' : "",
+      ) +
+      '</nav><div class="settings-block">' +
+      (about
+        ? aboutPanel(s) + storagePanel(storage)
+        : '<section class="details"><div class="row">' +
+          icon("edit") +
+          '<h2>Identité du portail</h2></div><div class="rule"></div><div class="identity-summary"><img class="studio-logo" src="/logo" alt="Logo de l’organisation"><dl><dt>Nom du portail</dt><dd>' +
+          es(portalName) +
+          "</dd><dt>Organisation</dt><dd>" +
+          es(studioName) +
+          '</dd></dl></div><div class="row">' +
+          btn("identity", "Modifier l’identité", "edit") +
+          "</div>" +
+          '</section><section class="details"><div class="row">' +
+          icon("lock") +
+          '<h2>Compte administrateur</h2></div><div class="rule"></div>' +
+          btn(
+            "admin-password",
+            "Modifier le mot de passe administrateur",
+            "lock",
+          ) +
+          '</section><section class="details"><div class="row">' +
+          icon("mail") +
+          '<h2>E-mails</h2></div><div class="rule"></div><p>SMTP : ' +
+          (s.smtp_configured
+            ? '<span class="pill approved">Configuré</span>'
+            : '<span class="pill changes">Non configuré</span>') +
+          '</p><div class="settings-actions" style="margin-top:12px">' +
+          btn("smtp-settings", "Configurer SMTP", "mail") +
+          (s.smtp_configured ? btn("smtp-test", "Tester SMTP", "check") : "") +
+          btn("email-templates", "Modèles d’e-mails", "edit") +
+          '</div></section><section class="details"><div class="row">' +
+          icon("download") +
+          '<h2>Données du portail</h2></div><div class="rule"></div><p>Transférez l’ensemble des projets, PDF, commentaires et réglages dans une archive.</p>' +
+          '<div class="settings-actions"><a class="btn primary" href="/api/settings/export">' +
+          icon("download") +
+          "Exporter les données</a>" +
+          btn("import-data", "Importer une archive", "upload") +
+          "</div><small>L’archive contient des informations confidentielles, dont les secrets SMTP et les clés de partage.</small></section>" +
+          "") +
       "</div>",
     "<strong>Paramètres</strong>",
     "settings",
   );
-  void checkVersion();
+  if (about) void checkVersion();
 }
 
 async function smtpModal() {

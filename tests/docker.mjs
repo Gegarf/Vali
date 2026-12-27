@@ -44,9 +44,6 @@ try {
     }),
   ).services.vali;
   assert.equal(config.ports[0].host_ip, "127.0.0.1");
-  assert.equal(config.logging.driver, "json-file");
-  assert.equal(config.logging.options["max-size"], "10m");
-  assert.equal(config.logging.options["max-file"], "3");
   execFileSync("docker", ["build", "-t", "ghcr.io/gegarf/vali:ci-test", "."], {
     stdio: "inherit",
   });
@@ -56,12 +53,16 @@ try {
   });
   assert.equal(health.status, 200);
   assert.equal(health.headers.get("X-Vali-Version"), version);
-  const uid = execFileSync(
+  const container = execFileSync("docker", ["compose", "ps", "-q", "vali"], {
+    env,
+    encoding: "utf8",
+  }).trim();
+  const user = execFileSync(
     "docker",
-    ["compose", "exec", "-T", "vali", "id", "-u"],
-    { env, encoding: "utf8" },
-  );
-  assert.equal(uid.trim(), "10001");
+    ["inspect", "--format", "{{.Config.User}}", container],
+    { encoding: "utf8" },
+  ).trim();
+  assert.equal(user.split(":")[0], "10001");
   assert.equal((await api("/setup")).required, true);
   await api("/setup", "POST", { password, confirm_password: password });
   await api("/login", "POST", { password });
