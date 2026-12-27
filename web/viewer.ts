@@ -801,7 +801,7 @@ function renderComments() {
   const writable = canWrite();
   const compact = writable && isAdmin() && !d.locked;
   const oldText = $("#commentBody")?.value || "";
-  const sending = compactComposerOnMobile() && !!$("#commentBody:disabled");
+  const sending = !!$("#commentBody:disabled");
   pane.classList.toggle("compact-review", compact);
   const oldList = $(".comment-list");
   const oldScroll = oldList?.scrollTop || 0;
@@ -958,7 +958,14 @@ function renderComments() {
         : "") +
     decisionPanel(d, writable);
   const body = $("#commentBody");
-  if (body) body.value = oldText;
+  if (body) {
+    body.value = oldText;
+    if (compact)
+      body.oninput = () => {
+        composerOpen = true;
+        $(".compose-toggle").setAttribute("aria-expanded", "true");
+      };
+  }
   if (sending) setCommentSending(true);
   const list = $(".comment-list");
   list.scrollTop = atBottom ? list.scrollHeight : oldScroll;

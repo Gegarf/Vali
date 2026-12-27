@@ -8,6 +8,7 @@
 - Désactivation des sourcemaps dans la compilation de l’interface.
 - Marge supérieure stabilisée sur les pages courtes jusqu’à 560 px de largeur.
 - Plus de place pour la discussion dans le visionneur administrateur sur mobile, avec une saisie repliable et des actions de relecture sur une ligne.
+- Le brouillon reste visible au passage en vue mobile et le bouton « Envoyer » reste désactivé pendant l’envoi, même après un changement de filtre ou de page.
 
 ## 1.0.5 — Confort tactile et notifications
 

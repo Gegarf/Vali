@@ -467,7 +467,14 @@ try {
   await a.setViewportSize({ width: 561, height: 700 });
   await draft.waitFor({ state: "visible" });
   assert.equal(await commenter.count(), 0);
+  await draft.fill("Brouillon avant redimensionnement");
   await a.setViewportSize({ width: 390, height: 700 });
+  assert.ok(await draft.isVisible());
+  assert.equal(await draft.inputValue(), "Brouillon avant redimensionnement");
+  await draft.fill("");
+  await a.getByRole("button", { name: "Toutes", exact: true }).click();
+  assert.ok(await draft.isVisible());
+  await a.locator(".compose").getByRole("button", { name: "Annuler" }).click();
   await commenter.click();
   assert.ok(await draft.evaluate((el) => el === document.activeElement));
   assert.equal(
@@ -782,12 +789,30 @@ try {
     "Remarque créée depuis le navigateur sur la deuxième page."
   )
     throw Error("Le texte a été perdu lors du déplacement");
-  await c.getByRole("button", { name: "Envoyer", exact: true }).click();
+  const clientCommentURL = "**/api/documents/*/comments";
+  const { promise: sendDelay, resolve: resumeSend } = Promise.withResolvers();
+  await c.route(clientCommentURL, async (route) => {
+    await sendDelay;
+    await route.continue();
+  });
+  const clientSend = c.getByRole("button", { name: "Envoyer", exact: true });
+  try {
+    await Promise.all([c.waitForRequest(clientCommentURL), clientSend.click()]);
+    assert.ok(await clientSend.isDisabled());
+    await c.getByRole("button", { name: "Cette page" }).click();
+    assert.ok(await clientSend.isDisabled());
+    await c.locator('[data-action="prev-page"]').click();
+    await c.locator('.canvas-wrap[data-page="1"]').waitFor();
+    assert.ok(await clientSend.isDisabled());
+  } finally {
+    resumeSend();
+  }
   await c
     .getByText("Remarque créée depuis le navigateur sur la deuxième page.", {
       exact: true,
     })
     .waitFor();
+  await c.unroute(clientCommentURL);
   if (
     (await c
       .locator(".comment-card p")
