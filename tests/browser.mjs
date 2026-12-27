@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 const BASE = process.env.TEST_URL || "http://127.0.0.1:18080";
 const { p, d, adminPassword, clientLink } = JSON.parse(
   await fs.readFile(
-    process.env.TEST_FIXTURE || "/tmp/validah-fixture.json",
+    process.env.TEST_FIXTURE || "/tmp/vali-fixture.json",
     "utf8",
   ),
 );
@@ -30,7 +30,7 @@ try {
   if (await a.locator(".sidebar .nav-btn[data-action=notifications]").count())
     throw Error("Menu Notifications toujours présent");
   await a.screenshot({
-    path: (process.env.TEST_ARTIFACTS || "/tmp") + "/validah-dashboard.png",
+    path: (process.env.TEST_ARTIFACTS || "/tmp") + "/vali-dashboard.png",
   });
   await a.getByRole("button", { name: "Nouveau projet", exact: true }).click();
   await a.locator("dialog input[name=name]").fill("Projet navigateur");
@@ -262,7 +262,7 @@ try {
       console.error(await c.locator("body").innerText());
       await c.screenshot({
         path:
-          (process.env.TEST_ARTIFACTS || "/tmp") + "/validah-browser-error.png",
+          (process.env.TEST_ARTIFACTS || "/tmp") + "/vali-browser-error.png",
       });
       throw e;
     });
@@ -401,7 +401,7 @@ try {
     throw Error("Remarque hors de la chronologie");
   await c.locator("#commentBody").waitFor({ state: "hidden" });
   await c.screenshot({
-    path: (process.env.TEST_ARTIFACTS || "/tmp") + "/validah-viewer.png",
+    path: (process.env.TEST_ARTIFACTS || "/tmp") + "/vali-viewer.png",
   });
   await c
     .getByRole("button", { name: "Valider la relecture", exact: true })
@@ -637,7 +637,7 @@ try {
   await a.getByRole("heading", { name: "Données du portail" }).waitFor();
   await a.getByRole("link", { name: "Exporter les données" }).waitFor();
   await a.screenshot({
-    path: (process.env.TEST_ARTIFACTS || "/tmp") + "/validah-go-settings.png",
+    path: (process.env.TEST_ARTIFACTS || "/tmp") + "/vali-go-settings.png",
   });
   const desktopViewport = a.viewportSize();
   await a.setViewportSize({ width: 320, height: 640 });
@@ -668,21 +668,21 @@ try {
   }
   await a.getByRole("button", { name: "Modifier l’identité" }).click();
   await assertMobileWidth();
-  await a.locator("dialog input[name=portal_name]").fill("DahDah Relecture");
+  await a.locator("dialog input[name=portal_name]").fill("Portail de relecture");
   await a
     .locator("dialog input[name=studio_name]")
     .fill("Organisation navigateur");
   await a.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await a.getByText("Identité enregistrée.", { exact: true }).waitFor();
   if (desktopViewport) await a.setViewportSize(desktopViewport);
-  if ((await a.title()) !== "DahDah Relecture — Organisation navigateur")
+  if ((await a.title()) !== "Portail de relecture — Organisation navigateur")
     throw Error("Titre administrateur non personnalisé");
   await a
     .locator(".sidebar .brand-name")
-    .filter({ hasText: "DahDah Relecture" })
+    .filter({ hasText: "Portail de relecture" })
     .waitFor();
   await c.reload();
-  if ((await c.title()) !== "DahDah Relecture — Organisation navigateur")
+  if ((await c.title()) !== "Portail de relecture — Organisation navigateur")
     throw Error("Nom client non personnalisé");
   await a.locator('.nav-btn[data-action="dashboard"]').click();
   await a.locator(".proj").filter({ hasText: "Projet navigateur" }).click();

@@ -857,7 +857,7 @@ async function run() {
   await other.call("/session", "GET", undefined, 401);
 
   await fs.writeFile(
-    process.env.TEST_FIXTURE || "/tmp/validah-fixture.json",
+    process.env.TEST_FIXTURE || "/tmp/vali-fixture.json",
     JSON.stringify({
       p,
       d: d2,

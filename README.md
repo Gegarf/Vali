@@ -2,8 +2,7 @@
 
 # Vali
 
-**Portail privé de relecture et de validation PDF**<br>
-Par DahDah Studio
+**Portail privé de relecture et de validation PDF**
 
 ![Version 1.0.1, Linux amd64 et arm64, Docker Compose](docs/vali-badges.svg)
 
