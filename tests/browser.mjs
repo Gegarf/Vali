@@ -1002,20 +1002,21 @@ try {
   assert.ok(canvasSize.displayWidth > 2000);
   assert.ok(canvasSize.width < canvasSize.displayWidth * 2);
   const widePage = c.locator("#canvasArea");
-  await widePage.evaluate((area) => {
-    area.scrollLeft = 100;
-  });
-  await widePage.press("ArrowLeft");
-  await c.waitForFunction(
-    () => document.querySelector("#canvasArea").scrollLeft < 100,
+  // Vérifier la réinitialisation avant tout défilement natif au clavier.
+  assert.deepEqual(
+    await widePage.evaluate((area) => {
+      area.scrollTo(200, 200);
+      return [area.scrollLeft, area.scrollTop];
+    }),
+    [200, 200],
+    "La page zoomée doit pouvoir défiler sur les deux axes",
   );
-  assert.equal(await c.locator("#pageInput").inputValue(), "2");
-  await widePage.evaluate((area) => area.scrollTo(200, 200));
   await c.getByRole("button", { name: "Page précédente" }).click();
   await c.locator('canvas[aria-label="Page 1 du document PDF"]').waitFor();
   assert.deepEqual(
     await widePage.evaluate((area) => [area.scrollLeft, area.scrollTop]),
     [0, 0],
+    "Le changement de page doit réinitialiser les deux axes",
   );
   await c
     .locator(".comment-card")
@@ -1035,6 +1036,14 @@ try {
       pin.bottom <= area.bottom
     );
   });
+  await widePage.evaluate((area) => {
+    area.scrollLeft = 100;
+  });
+  await widePage.press("ArrowLeft");
+  await c.waitForFunction(
+    () => document.querySelector("#canvasArea").scrollLeft < 100,
+  );
+  assert.equal(await c.locator("#pageInput").inputValue(), "2");
   await c.getByRole("button", { name: "Ajuster à la largeur" }).click();
   await c.waitForFunction(
     () => document.querySelector("#zoomVal")?.textContent === "100 %",
