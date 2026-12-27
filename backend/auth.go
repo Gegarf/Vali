@@ -8,9 +8,11 @@ import (
 	"encoding/base64"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -137,14 +139,34 @@ func (a *App) issueSession(w http.ResponseWriter, r *http.Request, s Session, ex
 	return s
 }
 
+func loginIP(r *http.Request, trustedProxy bool) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	peer, err := netip.ParseAddr(host)
+	if err != nil {
+		return host
+	}
+	peer = peer.Unmap().WithZone("")
+	if trustedProxy && (peer.IsPrivate() || peer.IsLoopback()) {
+		values := r.Header.Values("X-Forwarded-For")
+		if len(values) > 0 {
+			// The trusted proxy appends the address it observed last.
+			last := values[len(values)-1]
+			last = last[strings.LastIndexByte(last, ',')+1:]
+			if ip, err := netip.ParseAddr(strings.TrimSpace(last)); err == nil && ip.Zone() == "" {
+				return ip.Unmap().String()
+			}
+		}
+	}
+	return peer.String()
+}
+
 func (a *App) login(w http.ResponseWriter, r *http.Request) any {
 	b := body(r)
-	ip, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		ip = r.RemoteAddr
-	}
-	throttle(a.db, "ip:"+ip, 60)
-	throttle(a.db, "admin", 15)
+	bucket := "admin-ip:" + loginIP(r, a.cfg.TrustedProxy)
+	throttle(a.db, bucket, 15)
 	h := one(a.db, "SELECT value FROM settings WHERE key='admin_hash'")
 	if str(h["value"]) == "" {
 		fail(409, "Initialisez le mot de passe administrateur.")
@@ -152,8 +174,9 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) any {
 	if !verifyPassword(b["password"], str(h["value"])) {
 		fail(401, "Mot de passe incorrect.")
 	}
-	run(a.db, "DELETE FROM login_attempts WHERE bucket='admin'")
-	return a.issueSession(w, r, Session{Role: "admin", Name: studioName(a.db)}, unix()+604800).public()
+	s := a.issueSession(w, r, Session{Role: "admin", Name: studioName(a.db)}, unix()+604800)
+	run(a.db, "DELETE FROM login_attempts WHERE bucket=?", bucket)
+	return s.public()
 }
 
 func (a *App) setupRequired() bool {
@@ -280,7 +303,7 @@ func (a *App) redeemClientLink(w http.ResponseWriter, r *http.Request) {
 func setAdminPasswordHash(q Store, replacement string) {
 	run(q, "UPDATE settings SET value=? WHERE key='admin_hash'", replacement)
 	run(q, "DELETE FROM sessions WHERE role='admin'")
-	run(q, "DELETE FROM login_attempts WHERE bucket IN ('admin','admin-password-change')")
+	run(q, "DELETE FROM login_attempts WHERE bucket='admin-password-change' OR bucket GLOB 'admin-ip:*'")
 }
 
 // changeAdminPassword requires a live administrator session, CSRF, the old

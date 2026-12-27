@@ -540,6 +540,8 @@ document.addEventListener("keydown", (e) => {
     ) &&
     (e.key === "ArrowLeft" || e.key === "ArrowRight")
   ) {
+    const area = $("#canvasArea");
+    if (area && area.scrollWidth > area.clientWidth) return;
     e.preventDefault();
     goPage(state.page + (e.key === "ArrowLeft" ? -1 : 1)).catch(reportError);
   }

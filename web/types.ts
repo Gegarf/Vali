@@ -96,6 +96,7 @@ export interface Notification {
 
 export interface Settings {
   version: string;
+  schema_version: number;
   portal_name: string;
   studio_name: string;
   public_url: string;
@@ -127,6 +128,7 @@ export interface Pdf {
 }
 export interface PdfLoadingTask {
   promise: Promise<Pdf>;
+  onProgress: (progress: { loaded: number; total: number }) => void;
   destroy(): Promise<void>;
 }
 export interface PdfJs {

@@ -35,12 +35,13 @@ Variables facultatives dans `.env` :
 - `PUBLIC_URL` — adresse HTTPS pour les liens et les e-mails.
 - `IMAGE_TAG` — version de l’image, par défaut `latest`.
 - `ADMIN_PASSWORD` — mot de passe initial. Si vide, le premier visiteur le choisit.
+- `TRUSTED_PROXY` — désactivé par défaut. Utilisez `true` uniquement si les connexions provenant d’une adresse privée ou de bouclage passent par un proxy de confiance qui ajoute l’adresse source observée à la fin de `X-Forwarded-For` ou remplace l’en-tête par cette adresse. Pour ces connexions, Vali lit la dernière adresse de l’en-tête. Dans les autres cas, Vali utilise l’adresse de la connexion directe. La connexion administrateur est limitée à 15 tentatives par adresse sur dix minutes, avec remise à zéro après une connexion réussie.
 
 ## Utilisation et maintenance
 
 - **Projets** — ajoutez les phases et leurs PDF (50 Mo par document). Configurez SMTP dans les paramètres pour envoyer les notifications à la demande.
 - **Paramètres → Données du portail** — exportez ou restaurez SQLite, les PDF, la configuration SMTP et la clé de partage. Gardez l’archive privée. Un import remplace les données et révoque les sessions.
-- **À propos de** — consultez la version et la part du volume occupée par les fichiers actifs de Vali.
+- **À propos de** — consultez les versions du logiciel et du schéma SQLite, ainsi que la part du volume occupée par les fichiers actifs de Vali.
 
 Le volume Docker `data` conserve les données. Pour mettre à jour, sélectionnez au besoin un nouveau `IMAGE_TAG`, puis exécutez `docker compose pull` et `docker compose up -d --wait`. Vali accepte les bases et archives compatibles à partir de la version 1.0.0.
 

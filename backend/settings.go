@@ -160,7 +160,11 @@ func (a *App) registerSettings(m *http.ServeMux) {
 	})
 	a.route(m, "GET /api/settings", func(w http.ResponseWriter, r *http.Request) any {
 		a.admin(r, false)
-		return Row{"version": version, "portal_name": portalName(a.db), "studio_name": studioName(a.db), "public_url": a.cfg.requestURL(r), "smtp_configured": a.cfg.smtpSettings().Host != ""}
+		return Row{
+			"version": version, "schema_version": databaseVersion(a.db),
+			"portal_name": portalName(a.db), "studio_name": studioName(a.db),
+			"public_url": a.cfg.requestURL(r), "smtp_configured": a.cfg.smtpSettings().Host != "",
+		}
 	})
 	m.HandleFunc("GET /api/settings/version", a.checkVersion)
 	a.route(m, "GET /api/settings/storage", a.getStorage)

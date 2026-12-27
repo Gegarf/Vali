@@ -192,7 +192,9 @@ async function refreshProjectView() {
 
 function renderProjects(q = "") {
   const filter = ($("#projectFilter") as HTMLSelectElement)?.value || "all";
-  const search = q.toLowerCase();
+  const normalize = (text: string) =>
+    text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const search = normalize(q);
   const reviewsByProject = new Map<number, number>();
   for (const { project_id } of reviewAlerts)
     reviewsByProject.set(
@@ -200,7 +202,7 @@ function renderProjects(q = "") {
       (reviewsByProject.get(project_id) ?? 0) + 1,
     );
   const projects = state.projects.filter((p) => {
-    if (!(p.name + " " + p.email).toLowerCase().includes(search)) return false;
+    if (!normalize(p.name + " " + p.email).includes(search)) return false;
     switch (filter) {
       case "studio":
         return reviewsByProject.has(p.id);

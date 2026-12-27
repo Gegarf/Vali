@@ -26,6 +26,7 @@ import {
 import { openProject, refreshReviewAlerts } from "./projects";
 
 const pdfModuleUrl = "/assets/vendor/pdfjs/pdf.min.mjs";
+const loadingMessage = "Chargement du document…";
 
 let pdfjsPromise: Promise<PdfJs> | undefined;
 let pdfLoadingTask: PdfLoadingTask | null = null;
@@ -139,6 +140,7 @@ async function openDoc(id: number, knownProject?: Project) {
   renderViewer();
   const docId = doc.id;
   const canvasArea = $("#canvasArea");
+  const progress = $("#pdfProgress");
   try {
     const pdfjs = await loadPDFJs();
     if (token !== state.renderToken) return;
@@ -154,6 +156,18 @@ async function openDoc(id: number, knownProject?: Project) {
       isEvalSupported: false,
     });
     pdfLoadingTask = loadingTask;
+    loadingTask.onProgress = ({ loaded, total }) => {
+      if (pdfLoadingTask !== loadingTask || !progress.isConnected) return;
+      if (!Number.isFinite(total) || total <= 0) {
+        progress.textContent = loadingMessage;
+        return;
+      }
+      const percent = Math.max(
+        0,
+        Math.min(100, Math.round((loaded / total) * 100)),
+      );
+      progress.textContent = `Chargement du document… ${percent} %`;
+    };
     const pdf = await loadingTask.promise;
     if (
       state.renderToken !== token ||
@@ -296,12 +310,17 @@ function bindZoomGestures(area: HTMLElement) {
     (e) => {
       if (!e.ctrlKey || !e.deltaY || !state.pdf || dialog.open) return;
       e.preventDefault();
-      setZoom(state.zoom - Math.sign(e.deltaY) * 0.25).catch(showRenderError);
+      let delta = e.deltaY;
+      if (e.deltaMode === WheelEvent.DOM_DELTA_LINE) delta *= 16;
+      if (e.deltaMode === WheelEvent.DOM_DELTA_PAGE) delta *= area.clientHeight;
+      const step = Math.max(-0.25, Math.min(0.25, delta / 480));
+      setZoom(state.zoom - step).catch(showRenderError);
     },
     { passive: false },
   );
 
-  let pinch: { distance: number; zoom: number } | null = null;
+  let pinch: { startDistance: number; distance: number; zoom: number } | null =
+    null;
   const changePinch = (e: TouchEvent) => {
     if (e.touches.length !== 2 || !state.pdf) {
       pinch = null;
@@ -314,13 +333,17 @@ function bindZoomGestures(area: HTMLElement) {
     );
     e.preventDefault();
     if (!distance) return;
-    pinch ??= { distance, zoom: state.zoom };
-    setZoom((pinch.zoom * distance) / pinch.distance).catch(showRenderError);
+    if (!pinch && e.type === "touchstart")
+      pinch = { startDistance: distance, distance, zoom: state.zoom };
+    if (pinch) pinch.distance = distance;
   };
   area.addEventListener("touchstart", changePinch, { passive: false });
   area.addEventListener("touchmove", changePinch, { passive: false });
-  area.addEventListener("touchend", () => {
+  area.addEventListener("touchend", (e) => {
+    if (!pinch || e.touches.length >= 2) return;
+    const zoom = (pinch.zoom * pinch.distance) / pinch.startDistance;
     pinch = null;
+    setZoom(zoom).catch(showRenderError);
   });
   area.addEventListener("touchcancel", () => {
     pinch = null;
@@ -358,7 +381,9 @@ function renderViewer() {
       "icon",
       'title="Ajuster à la largeur" aria-label="Ajuster à la largeur"',
     ) +
-    '</div></div><div id="canvasArea" class="canvas-area"><div class="loading">Chargement du document…</div></div></section><div id="commentDivider" class="comment-divider" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="commentPane" aria-label="Redimensionner la colonne de discussion" title="Glisser pour ajuster la largeur"></div><aside class="comment-pane" id="commentPane"></aside></div></div>';
+    '</div></div><div id="canvasArea" class="canvas-area" tabindex="0" role="region" aria-label="Document PDF"><div id="pdfProgress" class="loading" role="status">' +
+    loadingMessage +
+    '</div></div></section><div id="commentDivider" class="comment-divider" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="commentPane" aria-label="Redimensionner la colonne de discussion" title="Glisser pour ajuster la largeur"></div><aside class="comment-pane" id="commentPane"></aside></div></div>';
   $("#pageInput").onchange = (e) =>
     goPage(Number((e.target as HTMLInputElement).value)).catch(showRenderError);
   renderComments();

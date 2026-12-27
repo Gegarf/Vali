@@ -1,5 +1,12 @@
 # Historique
 
+## Non publié
+
+- Limite de 15 tentatives de connexion administrateur par IP, avec prise en charge explicite des proxys de confiance.
+- Zoom proportionnel avec Ctrl + molette, appliqué au relâchement pour le pincement. Les flèches laissent défiler les pages larges et la visionneuse affiche la progression du chargement du PDF.
+- Recherche de projets insensible aux accents et à la casse, et favicon Vali local.
+- Version du schéma SQLite affichée dans « À propos de Vali », où s’effectue la vérification des mises à jour.
+
 ## 1.0.3 — Lecture PDF et navigation mobile
 
 - Rendu des pages PDF avant affichage, résolution du canevas plafonnée et recalcul à la largeur utile.

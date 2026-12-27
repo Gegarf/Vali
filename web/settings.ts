@@ -64,6 +64,8 @@ function aboutPanel(s: Settings) {
     '<h2>Version</h2></div><div class="rule"></div>' +
     '<div class="version-summary"><div><small>Version installée</small><strong>v' +
     es(s.version) +
+    '</strong></div><div><small>Schéma SQLite</small><strong>' +
+    String(s.schema_version).padStart(2, "0") +
     '</strong></div><span class="pill" id="versionStatus" aria-live="polite">Vérification…</span></div>' +
     '<div id="versionDetail" class="muted"></div><div class="settings-actions">' +
     btn("check-version", "Vérifier la version", "refresh") +
@@ -293,7 +295,6 @@ async function about() {
 
 async function settings() {
   const token = ++state.navigationToken;
-  versionCheck = requestVersion();
   const s = await api<Settings>("/settings");
   if (token !== state.navigationToken) return;
   closePDF();

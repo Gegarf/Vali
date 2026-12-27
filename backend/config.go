@@ -14,7 +14,7 @@ import (
 
 type Config struct {
 	Host, Port, PublicURL, DataDir, AdminPassword string
-	SecureCookie                                  bool
+	SecureCookie, TrustedProxy                    bool
 }
 
 func env(k, def string) string {
@@ -32,6 +32,7 @@ func readConfig() Config {
 	c := Config{
 		Host: env("HOST", "127.0.0.1"), Port: portValue, PublicURL: strings.TrimRight(publicURL, "/"),
 		DataDir: data, AdminPassword: env("ADMIN_PASSWORD", ""), SecureCookie: env("SECURE_COOKIE", "0") == "1",
+		TrustedProxy: env("TRUSTED_PROXY", "false") == "true",
 	}
 	port, err := strconv.Atoi(c.Port)
 	if err != nil || port < 1 || port > 65535 {

@@ -472,13 +472,14 @@ try {
     for (const [type, fingers] of [
       ["touchstart", touches(50)],
       ["touchmove", touches(100)],
-      ["touchend", []],
     ]) {
       area.dispatchEvent(
         new TouchEvent(type, { touches: fingers, cancelable: true }),
       );
     }
   });
+  assert.equal(await c.locator("#zoomVal").textContent(), "100 %");
+  await pinchArea.dispatchEvent("touchend", { touches: [] });
   await c.waitForFunction(
     () => document.querySelector("#zoomVal")?.textContent === "200 %",
   );
@@ -528,7 +529,13 @@ try {
   await c.getByRole("button", { name: "Annuler", exact: true }).click();
   await c
     .locator("#canvasArea")
-    .dispatchEvent("wheel", { ctrlKey: true, deltaY: -120, cancelable: true });
+    .dispatchEvent("wheel", { ctrlKey: true, deltaY: -24, cancelable: true });
+  await c.waitForFunction(
+    () => document.querySelector("#zoomVal")?.textContent === "105 %",
+  );
+  await c
+    .locator("#canvasArea")
+    .dispatchEvent("wheel", { ctrlKey: true, deltaY: -96, cancelable: true });
   await c.waitForFunction(
     () => document.querySelector("#zoomVal")?.textContent === "125 %",
   );
@@ -570,6 +577,15 @@ try {
   assert.ok(Math.max(canvasSize.width, canvasSize.height) <= 4096);
   assert.ok(canvasSize.displayWidth > 2000);
   assert.ok(canvasSize.width < canvasSize.displayWidth * 2);
+  const widePage = c.locator("#canvasArea");
+  await widePage.evaluate((area) => {
+    area.scrollLeft = 100;
+  });
+  await widePage.press("ArrowLeft");
+  await c.waitForFunction(
+    () => document.querySelector("#canvasArea").scrollLeft < 100,
+  );
+  assert.equal(await c.locator("#pageInput").inputValue(), "2");
   await c.getByRole("button", { name: "Ajuster à la largeur" }).click();
   await c.waitForFunction(
     () => document.querySelector("#zoomVal")?.textContent === "100 %",
@@ -729,6 +745,8 @@ try {
   const versionCard = a
     .locator(".details")
     .filter({ has: a.getByRole("heading", { name: "Version", exact: true }) });
+  await versionCard.getByText("Schéma SQLite", { exact: true }).waitFor();
+  await versionCard.getByText("01", { exact: true }).waitFor();
   const storageCard = a
     .locator(".details")
     .filter({ has: a.getByRole("heading", { name: "Stockage" }) });
