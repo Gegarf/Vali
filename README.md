@@ -6,7 +6,7 @@
 
 ![Version 1.0.1, Linux amd64 et arm64, Docker Compose](docs/vali-badges.svg)
 
-[Installation](#installation) · [Utilisation et maintenance](#utilisation-et-maintenance) · [Développement](#développement) · [Changelog](CHANGELOG.md)
+[Installation](#installation) · [Utilisation et maintenance](#utilisation-et-maintenance) · [Changelog](CHANGELOG.md)
 
 <img src="docs/vali-relecture.png" alt="Vali affiche un plan PDF, des repères numérotés et la discussion entre le studio et le client." width="1080">
 
@@ -28,7 +28,7 @@ Sur Linux (amd64 ou arm64), récupérez le [fichier Compose de la dernière vers
 docker compose up -d --wait
 ```
 
-Ouvrez `http://127.0.0.1:8088` ou l’adresse HTTPS publique pour initialiser le mot de passe et renseigner l’identité du portail. Pour l’accès client, configurez un proxy inverse HTTPS vers `127.0.0.1:8088` et définissez `PUBLIC_URL` avec l’adresse publique. Le proxy doit accepter au moins 51 Mio par requête (davantage pour l’import) et masquer les chemins privés `/r/` dans ses journaux.
+Ouvrez `http://127.0.0.1:8088` ou l’adresse HTTPS publique pour initialiser le mot de passe et renseigner l’identité du portail.
 
 Variables facultatives dans `.env` :
 
@@ -43,11 +43,5 @@ Variables facultatives dans `.env` :
 - **Paramètres → À propos de** — consultez la version et la part du volume occupée par les fichiers actifs de Vali.
 
 Le volume Docker `data` conserve les données. Pour mettre à jour, sélectionnez au besoin un nouveau `IMAGE_TAG`, puis exécutez `docker compose pull` et `docker compose up -d --wait`. Vali accepte les bases et archives compatibles à partir de la version 1.0.0.
-
-## Développement
-
-Avec Node 24 et Go 1.26.12, exécutez `npm ci`, puis `npm run build` et `npm start`. `npm run check` lance les vérifications, dont les tests Chromium (installation via `npx playwright install chromium`).
-
-Le backend Go et ses migrations SQLite numérotées sont dans `backend/`, l’interface dans `web/`, les tests d’intégration dans `tests/`. La publication manuelle d’une release stable `vX.Y.Z` déclenche le workflow des binaires et images Docker.
 
 [Changelog](CHANGELOG.md) · [Licences des dépendances](THIRD_PARTY_LICENSES/README.md)
