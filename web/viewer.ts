@@ -304,7 +304,7 @@ function watchViewerWidth(area: HTMLElement) {
 
 function showRenderError(e: unknown) {
   if ((e as Error).name !== "RenderingCancelledException")
-    toast("Erreur d’affichage de la page.");
+    toast("Erreur d’affichage de la page.", "error");
 }
 
 function clampZoom(zoom: number) {
@@ -633,7 +633,7 @@ async function renderPage(positionPage?: (wrap: HTMLElement) => void) {
   canvas.onclick = (e) => {
     if (state.page !== pageNumber) return;
     if (!canWrite()) {
-      toast("Ce document n’est plus ouvert à la relecture.");
+      toast("Ce document n’est plus ouvert à la relecture.", "error");
       return;
     }
     if ($("#commentBody:disabled") || state.draft?.editId) {
@@ -997,7 +997,7 @@ function decisionPanel(d: Doc, writable: boolean) {
 function decisionModal() {
   if (!canWrite()) return;
   if (unsent() || state.draft) {
-    toast("Envoyez ou annulez le commentaire en cours.");
+    toast("Envoyez ou annulez le commentaire en cours.", "error");
     return;
   }
   const d = state.doc!;

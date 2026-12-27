@@ -45,6 +45,99 @@ async function waitForFittedPDF(page) {
   });
 }
 
+async function checkFeedback(width, storageState) {
+  const hasTouch = width < 600;
+  const page = await browser.newPage({
+    viewport: { width, height: 900 },
+    storageState,
+    hasTouch,
+  });
+  try {
+    const time = new Date();
+    await page.clock.install({ time });
+    await page.clock.pauseAt(new Date(time.getTime() + 1000));
+    await page.goto(BASE);
+    assert.equal(
+      await page.evaluate(() => matchMedia("(hover: hover)").matches),
+      !hasTouch,
+    );
+    const toast = page.locator("#toast");
+    const close = toast.getByRole("button", { name: "Fermer le message" });
+    const card = page.locator(`.proj[data-id="${p.id}"]`);
+    const projectAPI = `${BASE}/api/projects/${p.id}`;
+    await page.route(projectAPI, (route) =>
+      route.fulfill({ status: 500, json: { error: "Projet indisponible." } }),
+    );
+    await card.waitFor();
+    const box = await card.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    assert.equal(
+      await card.evaluate((el) => getComputedStyle(el).filter),
+      "brightness(0.93)",
+    );
+    await page.mouse.up();
+    await toast.getByText("Projet indisponible.", { exact: true }).waitFor();
+    assert.equal(
+      await toast.getByRole("status").textContent(),
+      "Projet indisponible.",
+    );
+    if (hasTouch)
+      assert.equal(
+        await card.evaluate((el) => getComputedStyle(el).transform),
+        "none",
+      );
+    await page.clock.runFor(7999);
+    assert.ok(await toast.isVisible());
+    await page.clock.runFor(1);
+    assert.ok(!(await toast.isVisible()));
+
+    await page.unroute(projectAPI);
+    await card.click({ force: true });
+    await page
+      .getByRole("button", { name: "Lien de partage", exact: true })
+      .click({ force: true });
+    const copyLink = page.getByRole("button", {
+      name: "Copier le lien",
+      exact: true,
+    });
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: async () => {} },
+      });
+    });
+    await copyLink.click({ force: true });
+    await toast
+      .getByText("Copié dans le presse-papiers.", { exact: true })
+      .waitFor();
+    assert.ok(!(await close.isVisible()));
+    await page.clock.runFor(3999);
+    assert.ok(await toast.isVisible());
+    await page.clock.runFor(1);
+    assert.ok(!(await toast.isVisible()));
+
+    const longError =
+      "Le lien de partage n’a pas pu être copié. Votre navigateur a refusé l’accès au presse-papiers. Vérifiez ses réglages et essayez de nouveau.";
+    await page.evaluate((text) => {
+      navigator.clipboard.writeText = async () => {
+        throw Error(text);
+      };
+    }, longError);
+    await copyLink.click({ force: true });
+    await toast.getByText(longError, { exact: true }).waitFor();
+    await page.clock.runFor(8000);
+    assert.ok(await toast.isVisible());
+    const bounds = await toast.boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
+    if (hasTouch) await close.tap({ force: true });
+    else await close.click({ force: true });
+    assert.ok(!(await toast.isVisible()));
+  } finally {
+    await page.close();
+  }
+}
+
 try {
   const a = await browser.newPage({ viewport: { width: 1440, height: 950 } });
   a.on("pageerror", (e) => console.error("UI erreur:", e.message));
@@ -63,6 +156,9 @@ try {
   await a.locator("input[name=password]").fill(adminPassword);
   await a.getByRole("button", { name: "Accéder" }).click();
   await a.getByRole("heading", { name: "Vos projets" }).waitFor();
+  const adminStorage = await a.context().storageState();
+  for (const width of [320, 390, 1440])
+    await checkFeedback(width, adminStorage);
   const expiredAccess = await browser.newPage({
     viewport: { width: 320, height: 640 },
   });
@@ -108,7 +204,7 @@ try {
   await a.setViewportSize({ width: 1440, height: 950 });
   if (await a.locator("dialog[open]").count())
     throw Error("Le lien s’affiche à la création du projet");
-  await a.getByRole("button", { name: "Voir le lien de partage" }).click();
+  await a.getByRole("button", { name: "Lien de partage", exact: true }).click();
   await a.getByRole("heading", { name: "Partager le projet" }).waitFor();
   const initialLink = await a.locator("#shareUrl").innerText();
   if (!/\/r\/[A-Za-z0-9_-]{43}$/.test(initialLink))
@@ -154,7 +250,7 @@ try {
     .locator("dialog")
     .getByRole("button", { name: "Ajouter", exact: true })
     .click();
-  await a.getByRole("button", { name: "Voir le lien de partage" }).click();
+  await a.getByRole("button", { name: "Lien de partage", exact: true }).click();
   await a
     .getByRole("button", { name: "Régénérer le lien", exact: true })
     .click();

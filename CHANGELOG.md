@@ -1,7 +1,8 @@
 # Historique
 
-## Non publié
+## 1.0.5 — Confort tactile et notifications
 
+- Messages d’erreur affichés plus longtemps et refermables, avec un retour visuel au toucher sur les actions principales.
 - Aperçu du zoom pendant le pincement avec maintien du point visé, et boutons adaptés aux fenêtres étroites.
 
 ## 1.0.4 — Sécurité et confort de relecture

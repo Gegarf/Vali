@@ -4,7 +4,7 @@
 
 **Portail privé de relecture et de validation PDF**
 
-![Version 1.0.4, Linux amd64 et arm64, Docker Compose](docs/vali-badges.svg)
+![Version 1.0.5, Linux amd64 et arm64, Docker Compose](docs/vali-badges.svg)
 
 [Installation](#installation) · [Utilisation et maintenance](#utilisation-et-maintenance) · [Changelog](CHANGELOG.md)
 

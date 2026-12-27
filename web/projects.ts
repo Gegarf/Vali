@@ -288,7 +288,7 @@ function renderProject() {
       ? btn(
           "share",
           p.access_enabled
-            ? "Voir le lien de partage"
+            ? "Lien de partage"
             : "Créer un lien de partage",
           "link",
         ) +
@@ -680,7 +680,7 @@ function uploadModal(id: number, dropped?: FileList) {
   const zone = dialog.querySelector<HTMLElement>(".upload-zone")!;
   function select(files: FileList) {
     if (files.length !== 1) {
-      toast("Sélectionnez un seul PDF.");
+      toast("Sélectionnez un seul PDF.", "error");
       return;
     }
     input.files = files;

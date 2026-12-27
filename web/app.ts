@@ -125,7 +125,7 @@ function loginPage(initial = false) {
     } catch (e) {
       if ((e as { status?: number }).status === 409) {
         await start();
-        toast((e as Error).message);
+        toast((e as Error).message, "error");
         return;
       }
       form.querySelector(".error")!.textContent = (e as Error).message;
@@ -241,7 +241,7 @@ async function openAdminView() {
     if (status !== 404 && status !== 403) throw e;
     history.replaceState(history.state, "", "/");
     await dashboard();
-    toast((e as Error).message);
+    toast((e as Error).message, "error");
   }
 }
 
@@ -428,7 +428,7 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
     case "send-comment": {
       const text = $("#commentBody").value.trim();
       if (!text) {
-        toast("Écrivez votre remarque.");
+        toast("Écrivez votre remarque.", "error");
         break;
       }
       el.disabled = true;
@@ -480,7 +480,7 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
 
 function reportError(e: unknown) {
   if ((e as { status?: number }).status === 401) endSession();
-  toast((e as Error).message);
+  toast((e as Error).message, "error");
 }
 
 window.addEventListener("popstate", () => {
@@ -572,7 +572,7 @@ setInterval(async () => {
     const status = (e as { status?: number }).status;
     if (status === 401) {
       endSession();
-      toast("Votre session a expiré. Reconnectez-vous.");
+      toast("Votre session a expiré. Reconnectez-vous.", "error");
     } else if (status === 404 && state.view === "viewer" && state.project) {
       await openProject(state.project.id).catch(() => {});
     }
@@ -590,6 +590,6 @@ setInterval(async () => {
   } catch (e) {
     state.auth = null;
     loginPage();
-    toast((e as Error).message);
+    toast((e as Error).message, "error");
   }
 })();

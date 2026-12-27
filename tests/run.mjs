@@ -404,17 +404,20 @@ try {
   assert.equal(exported.status, 200);
   const archive = await exported.arrayBuffer();
   assert.ok(archive.byteLength > 500);
-  const invalid = await fetch(base + "/api/settings/import", {
-    method: "POST",
-    headers,
-    body: "invalid",
-  });
+  const importData = async (body) => {
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(base + "/api/settings/import", {
+        method: "POST",
+        headers,
+        body,
+      });
+      if (res.status !== 409 || attempt >= 50) return res;
+      await new Promise((done) => setTimeout(done, 100));
+    }
+  };
+  const invalid = await importData("invalid");
   assert.equal(invalid.status, 400);
-  const imported = await fetch(base + "/api/settings/import", {
-    method: "POST",
-    headers,
-    body: archive,
-  });
+  const imported = await importData(archive);
   assert.equal(imported.status, 200, await imported.text());
   assert.equal((await fetch(base + "/api/session", { headers })).status, 401);
   const restored = await signIn(env.ADMIN_PASSWORD);

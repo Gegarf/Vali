@@ -227,13 +227,29 @@ function pill(status: string) {
 }
 
 let timer: ReturnType<typeof setTimeout>;
+const toastBox = $("#toast");
+const toastMessage = $("#toastMessage");
 
-function toast(text: string) {
-  let el = $("#toast");
-  el.textContent = text;
-  el.classList.add("show");
+function hideToast() {
   clearTimeout(timer);
-  timer = setTimeout(() => el.classList.remove("show"), 4000);
+  toastBox.classList.remove("show");
+  toastMessage.textContent = "";
+}
+
+toastBox.addEventListener("click", () => {
+  if (toastBox.classList.contains("dismissible")) hideToast();
+});
+
+function toast(text: string, kind: "confirmation" | "error" = "confirmation") {
+  const isError = kind === "error";
+  const container = dialog.open ? dialog : document.body;
+  if (toastBox.parentElement !== container) container.append(toastBox);
+  toastBox.classList.toggle("dismissible", isError);
+  toastBox.classList.add("show");
+  toastMessage.textContent = text;
+  clearTimeout(timer);
+  const duration = isError ? Math.max(8000, 4000 + text.length * 50) : 4000;
+  timer = setTimeout(hideToast, duration);
 }
 
 async function api<T = { ok: boolean }>(
@@ -432,12 +448,12 @@ function modal(
       } catch (e) {
         if ((e as { status?: number }).status === 401) {
           endSession();
-          toast("Votre session a expiré. Reconnectez-vous.");
+          toast("Votre session a expiré. Reconnectez-vous.", "error");
           return;
         }
         let error = f.querySelector(".error");
         if (error) error.textContent = (e as Error).message;
-        else toast((e as Error).message);
+        else toast((e as Error).message, "error");
         if (submit) submit.disabled = false;
       }
     };
