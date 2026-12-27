@@ -187,7 +187,15 @@ dialog{border-radius:2px;border-color:#e6ded5;box-shadow:0 20px 80px #02020222}d
 .storage-progress { display: block; width: 100%; height: 14px; accent-color: var(--green); }
 .doc-info small.mail-failure { color: #a34437; font-weight: 600; }
 .theme-toggle { flex-shrink: 0; min-width: 32px; min-height: 32px; }
+.login { position: relative; }
 .login > .theme-toggle { position: absolute; z-index: 1; top: 16px; right: 16px; }
+.login-client { grid-template-columns: minmax(0, 1fr); }
+.login-client .login-left { width: 100%; max-width: 580px; margin-inline: auto; padding-inline: clamp(25px, 5vw, 56px); }
+.login-left .brand-name, .login-form h1 { min-width: 0; overflow-wrap: anywhere; }
+.login-art .eyebrow { margin-bottom: 16px; }
+@media (max-width: 820px) {
+  .login-left > .brand { padding-inline-end: 40px; }
+}
 
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -201,8 +209,13 @@ dialog{border-radius:2px;border-color:#e6ded5;box-shadow:0 20px 80px #02020222}d
   --red: #f2a59a;
   --accent-surface: #3d2c20;
   --logo-surface: #e6d8c8;
+  --control-border: #8b7765;
 }
-[data-theme="dark"] :is(.sidebar, .topbar, .search, .empty, .proj, .phase, .metric, .details, .tablewrap, .viewer-layout .viewer-side, .viewer-head, .toolbar, .comment-pane, .decision-box, dialog, dialog .dialog-head, .version-summary, .settings-about) {
+[data-theme="dark"] .login {
+  background: var(--paper);
+  --input-surface: var(--surface);
+}
+[data-theme="dark"] :is(.sidebar, .topbar, .search, .empty, .proj, .phase, .metric, .details, .tablewrap, .login-art, .viewer-layout .viewer-side, .viewer-head, .toolbar, .comment-pane, .decision-box, dialog, dialog .dialog-head, .version-summary, .settings-about) {
   background: var(--surface);
   color: var(--ink);
   border-color: var(--line);
@@ -236,14 +249,35 @@ dialog{border-radius:2px;border-color:#e6ded5;box-shadow:0 20px 80px #02020222}d
   color: var(--green);
   border-color: var(--line);
 }
-[data-theme="dark"] :is(.login-art, .table th, .viewer, .comment-divider, .toolbar .pager, .compose, .pill.locked, .linkbox, .filter:not(.active), .form input[type=file], .upload-zone, .conversation-decision, .comment-card.active, .doc-row:hover, .viewer-doc:hover, .nav-btn:hover, .nav-btn.active) {
+[data-theme="dark"] :is(.table th, .viewer, .comment-divider, .toolbar .pager, .compose, .pill.locked, .linkbox, .filter:not(.active), .form input[type=file], .upload-zone, .conversation-decision, .comment-card.active, .doc-row:hover, .viewer-doc:hover, .nav-btn:hover, .nav-btn.active) {
   background: var(--paper);
   border-color: var(--line);
 }
 [data-theme="dark"] :is(.form input:not([type=checkbox]), .form textarea, .form select, .compose textarea, #projectFilter) {
-  background: var(--paper);
+  background: var(--input-surface, var(--paper));
   color: var(--ink);
-  border-color: var(--line);
+  border-color: var(--control-border);
+}
+[data-theme="dark"] :is(.form input, .form textarea, .search input, .compose textarea)::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+[data-theme="dark"] .form input:autofill {
+  box-shadow: inset 0 0 0 1000px var(--input-surface, var(--paper));
+  -webkit-text-fill-color: var(--ink);
+}
+[data-theme="dark"] :is(button, a, input, textarea, select):focus-visible {
+  outline-color: var(--green);
+}
+[data-theme="dark"] #reviewAlerts .review-alert-button {
+  background: var(--accent-surface);
+  color: var(--green);
+  border-color: var(--green);
+}
+[data-theme="dark"] #toast {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
 }
 [data-theme="dark"] :is(.nav-btn:hover, .nav-btn.active) { color: var(--green); }
 [data-theme="dark"] .btn { background: var(--surface); color: var(--ink); border-color: var(--line); }

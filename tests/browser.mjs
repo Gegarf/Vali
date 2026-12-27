@@ -24,9 +24,52 @@ try {
     route.fulfill({ json: { latest: "0.9.4", available: true } }),
   );
   await a.goto(BASE);
+  await a.getByRole("button", { name: "Mode sombre" }).click();
+  await a.reload();
+  const login = a.locator(".login");
+  await login.waitFor();
+  assert.equal(
+    await login.evaluate((el) => getComputedStyle(el).backgroundColor),
+    "rgb(32, 26, 22)",
+  );
+  const passwordInput = a.locator("#loginForm input[name=password]");
+  assert.equal(
+    await passwordInput.evaluate(
+      (el) => getComputedStyle(el, "::placeholder").color,
+    ),
+    "rgb(195, 180, 165)",
+  );
+  await passwordInput.fill("mot-de-passe-invalide");
+  await a.getByRole("button", { name: "Accéder" }).click();
+  const loginError = a.getByText("Mot de passe incorrect.", { exact: true });
+  await loginError.waitFor();
+  assert.equal(
+    await loginError.evaluate((el) => getComputedStyle(el).color),
+    "rgb(242, 165, 154)",
+  );
   await a.locator("input[name=password]").fill(adminPassword);
   await a.getByRole("button", { name: "Accéder" }).click();
   await a.getByRole("heading", { name: "Vos projets" }).waitFor();
+  await a.getByRole("button", { name: "Mode clair" }).click();
+  const expiredAccess = await browser.newPage({
+    viewport: { width: 320, height: 640 },
+  });
+  await expiredAccess.goto(BASE + "/projet?access=invalid");
+  await expiredAccess
+    .getByRole("heading", { name: "Accès au projet" })
+    .waitFor();
+  await expiredAccess.getByRole("button", { name: "Mode sombre" }).click();
+  assert.equal(
+    await expiredAccess
+      .locator(".login")
+      .evaluate((el) => getComputedStyle(el).backgroundColor),
+    "rgb(32, 26, 22)",
+  );
+  assert.equal(
+    await expiredAccess.evaluate(() => document.documentElement.scrollWidth),
+    320,
+  );
+  await expiredAccess.close();
   if (await a.locator(".sidebar .nav-btn[data-action=notifications]").count())
     throw Error("Menu Notifications toujours présent");
   await a.screenshot({

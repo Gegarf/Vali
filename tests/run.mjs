@@ -94,6 +94,7 @@ try {
     try {
       const page = await browser.newPage();
       await page.goto(base);
+      await page.getByRole("button", { name: "Mode sombre" }).click();
       await page.locator("input[name=password]").fill(env.ADMIN_PASSWORD);
       await page
         .locator("input[name=confirm_password]")
@@ -104,6 +105,12 @@ try {
       await page
         .getByRole("heading", { name: "Personnalisez votre portail." })
         .waitFor();
+      assert.equal(
+        await page
+          .locator(".login")
+          .evaluate((el) => getComputedStyle(el).backgroundColor),
+        "rgb(32, 26, 22)",
+      );
       await page.reload();
       await page
         .getByRole("heading", { name: "Personnalisez votre portail." })

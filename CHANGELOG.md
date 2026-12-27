@@ -5,6 +5,7 @@
 - Accès direct à « À propos de » depuis la navigation latérale de l’administration.
 - Cartes Version et Stockage côte à côte sur grand écran, empilées sur mobile.
 - Logo sur fond crème en mode sombre et badge Administration assorti au thème.
+- Fonds et contrastes du mode sombre corrigés sur les écrans de connexion et dans les formulaires.
 
 ## 1.0.1 — Disponibilité et confort de lecture
 

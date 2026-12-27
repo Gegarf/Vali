@@ -75,7 +75,7 @@ function loginPage(initial = false) {
   state.view = "login";
   if (clientPage()) {
     app.innerHTML =
-      '<div class="login">' +
+      '<div class="login login-client">' +
       themeButton() +
       '<div class="login-left">' +
       brand() +
@@ -110,7 +110,7 @@ function loginPage(initial = false) {
     icon("chevron") +
     "</button></form></section><small>" +
     (studioName ? "© " + es(studioName) + " · " : "") +
-    'Accès réservé</small></div><aside class="login-art"><div class="geometry"></div><div class="art-block"><div class="eyebrow" style="color:#a1732c;margin-bottom:16px">Relecture de projet</div><h2>Chaque détail compte.</h2><p>Un espace dédié aux échanges autour de vos documents, de l’esquisse à la réception.</p></div></aside></div>';
+    'Accès réservé</small></div><aside class="login-art"><div class="geometry"></div><div class="art-block"><div class="eyebrow">Relecture de projet</div><h2>Chaque détail compte.</h2><p>Un espace dédié aux échanges autour de vos documents, de l’esquisse à la réception.</p></div></aside></div>';
   $("#loginForm").onsubmit = async (e) => {
     e.preventDefault();
     let form = e.target as HTMLFormElement,
