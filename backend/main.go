@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -33,7 +34,6 @@ type App struct {
 	cfg        Config
 	db         *sql.DB
 	mu         sync.Mutex
-	dataGate   sync.RWMutex
 	archiveMu  sync.Mutex
 	dataRoot   string
 	uploadSlot chan struct{}
@@ -193,16 +193,9 @@ func (a *App) handler() http.Handler {
 	})
 	return recoverHTTP(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, pattern := m.Handler(r)
-		switch pattern {
-		case "POST /api/settings/import", "GET /api/settings/export", "GET /health":
-			// These handlers manage their own locking.
-		default:
-			if pattern != "" && pattern != "POST /api/phases/{id}/documents" &&
-				(r.Method == http.MethodPost || r.Method == http.MethodPatch || r.Method == http.MethodDelete) {
-				bufferJSON(w, r)
-			}
-			a.dataGate.RLock()
-			defer a.dataGate.RUnlock()
+		if pattern != "" && pattern != "POST /api/settings/import" && pattern != "POST /api/phases/{id}/documents" &&
+			(r.Method == http.MethodPost || r.Method == http.MethodPatch || r.Method == http.MethodDelete) {
+			bufferJSON(w, r)
 		}
 		m.ServeHTTP(w, r)
 	}))
@@ -227,8 +220,13 @@ func main() {
 	c.DataDir = activeDataDir(root)
 	db := initDB(c)
 	a := &App{cfg: c, db: db, dataRoot: root, uploadSlot: make(chan struct{}, 1)}
-	defer func() { a.db.Close() }()
+	defer func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.db.Close()
+	}()
 	cleanupData(root, c.DataDir)
+	must(os.RemoveAll(filepath.Join(root, ".work")))
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 	go a.mailWorker(ctx)

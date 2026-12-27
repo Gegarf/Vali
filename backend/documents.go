@@ -38,7 +38,13 @@ func (a *App) registerDocuments(m *http.ServeMux) {
 }
 func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r)
-	func() { a.mu.Lock(); defer a.mu.Unlock(); a.admin(r, true); phaseProjectID(a.db, id) }()
+	root, generation := func() (string, string) {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.admin(r, true)
+		phaseProjectID(a.db, id)
+		return a.rootDir(), a.cfg.DataDir
+	}()
 	// Limit concurrent parsing, not other API operations. Stream the multipart upload to disk.
 	select {
 	case a.uploadSlot <- struct{}{}:
@@ -46,22 +52,14 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 	default:
 		fail(429, "Un téléversement est déjà en cours. Réessayez dans quelques instants.")
 	}
-	defer lockDataFiles(a.cfg.DataDir, false)()
 	r.Body = http.MaxBytesReader(w, r.Body, maxPDF+128*1024)
 	multi, err := r.MultipartReader()
 	if err != nil {
 		bad("Envoi invalide.")
 	}
 	storage := randomHex(16) + ".pdf"
-	dest := filepath.Join(a.cfg.DataDir, "pdf", storage)
-	tmp := dest + ".part"
-	stored := false
-	defer func() {
-		_ = os.Remove(tmp)
-		if !stored {
-			_ = os.Remove(dest)
-		}
-	}()
+	tmp := filepath.Join(workDir(root), storage+".part")
+	defer os.Remove(tmp)
 	var title string
 	var size int64
 	checksum := sha256.New()
@@ -122,8 +120,18 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		u := a.admin(r, true)
+		if generation != a.cfg.DataDir {
+			fail(409, "Les données du portail ont été remplacées.")
+		}
 		project := phaseProjectID(a.db, id)
+		dest := filepath.Join(generation, "pdf", storage)
 		must(os.Rename(tmp, dest))
+		stored := false
+		defer func() {
+			if !stored {
+				_ = os.Remove(dest)
+			}
+		}()
 		result := transact(a.db, func(q Store) any {
 			d := insert(q, "INSERT INTO documents(phase_id,name,storage,pages,size,sha256,created_at) VALUES(?,?,?,?,?,?,?)", id, name, storage, pages, size, hash, now())
 			audit(q, project, u.Name, "PDF ajouté", name)
@@ -139,8 +147,12 @@ func pdfHash(path string) string {
 	f, err := os.Open(path)
 	must(err)
 	defer f.Close()
+	return pdfHashFrom(f)
+}
+
+func pdfHashFrom(f io.Reader) string {
 	h := sha256.New()
-	_, err = io.Copy(h, f)
+	_, err := io.Copy(h, f)
 	must(err)
 	return hex.EncodeToString(h.Sum(nil))
 }
@@ -175,15 +187,7 @@ func (a *App) pdf(w http.ResponseWriter, r *http.Request) {
 		defer a.mu.Unlock()
 		s := a.readSession(r)
 		storage := str(docAccess(a.db, s, d)["storage"])
-		if !storageName.MatchString(storage) {
-			panic("Nom de stockage invalide")
-		}
-		file, err := os.Open(filepath.Join(a.cfg.DataDir, "pdf", storage))
-		if os.IsNotExist(err) {
-			missing()
-		}
-		must(err)
-		return file, storage
+		return openPDF(a.cfg.DataDir, storage), storage
 	}()
 	defer file.Close()
 	info, err := file.Stat()
@@ -191,6 +195,18 @@ func (a *App) pdf(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/pdf")
 	w.Header().Set("Content-Disposition", "inline")
 	http.ServeContent(w, r, storage, info.ModTime(), file)
+}
+
+func openPDF(dir, storage string) *os.File {
+	if !storageName.MatchString(storage) {
+		panic("Nom de stockage invalide")
+	}
+	file, err := os.Open(filepath.Join(dir, "pdf", storage))
+	if os.IsNotExist(err) {
+		missing()
+	}
+	must(err)
+	return file
 }
 func (a *App) getDocument(w http.ResponseWriter, r *http.Request) any {
 	s, d := a.readSession(r), pathID(r)

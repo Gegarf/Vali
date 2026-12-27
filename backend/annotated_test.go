@@ -45,7 +45,7 @@ func TestAnnotatedExport(t *testing.T) {
 	remarks := []Row{{"page": 1, "x": 0.25, "y": 0.5, "number": 1, "author": "Client", "body": "Déplacer la cloison", "created_at": now()}, {"page": 0, "number": 2, "body": "Avis général"}}
 	var output bytes.Buffer
 	decisions := []Row{{"status": "acknowledged", "author": "Studio", "note": "Remarques prises en compte"}}
-	createAnnotatedPDF(context.Background(), dir, storage, remarks, decisions, &output)
+	createAnnotatedPDF(context.Background(), bytes.NewReader(original), remarks, decisions, &output)
 	ctx := context.Background()
 	pdf, err := api.ReadAndValidate(ctx, bytes.NewReader(output.Bytes()), pdfConfiguration())
 	if err != nil || pdf.PageCount != 1 {

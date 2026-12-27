@@ -58,9 +58,7 @@ func TestCompleteDataArchive(t *testing.T) {
 		}
 	}
 	a := &App{cfg: Config{DataDir: data}, db: db}
-	release := lockDataFiles(data, true)
 	a.removeOrphanedPDFs()
-	release()
 	for _, orphan := range []string{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.pdf.part"} {
 		if _, err := os.Stat(filepath.Join(data, "pdf", orphan)); !os.IsNotExist(err) {
 			t.Fatal("PDF orphelin encore présent")

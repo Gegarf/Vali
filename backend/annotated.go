@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -69,15 +68,9 @@ func temporaryExport(dataDir, pattern string) *os.File {
 
 // Native PDF annotations preserve the original pages. The first page carries
 // a discussion note with all messages and decisions, including general remarks.
-func createAnnotatedPDF(ctx context.Context, dataDir, storage string, remarks, decisions []Row, output io.Writer) {
-	if !storageName.MatchString(storage) {
-		panic("Nom PDF invalide")
-	}
-	original, err := os.Open(filepath.Join(dataDir, "pdf", storage))
-	must(err)
-	defer original.Close()
+func createAnnotatedPDF(ctx context.Context, original io.ReadSeeker, remarks, decisions []Row, output io.Writer) {
 	if len(remarks) == 0 && len(decisions) == 0 {
-		_, err = io.Copy(output, original)
+		_, err := io.Copy(output, original)
 		must(err)
 		return
 	}
@@ -142,37 +135,43 @@ func createAnnotatedPDF(ctx context.Context, dataDir, storage string, remarks, d
 
 func (a *App) annotatedPDF(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r)
-	defer lockDataFiles(a.cfg.DataDir, false)()
 	var doc Row
 	var remarks, decisions []Row
-	func() {
+	original, root := func() (*os.File, string) {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		s := a.readSession(r)
 		doc = docAccess(a.db, s, id)
 		remarks = documentComments(a.db, id, s, "")
 		decisions = list(a.db, "SELECT * FROM decisions WHERE document_id=? ORDER BY id", id)
+		return openPDF(a.cfg.DataDir, str(doc["storage"])), a.rootDir()
 	}()
-	storage := str(doc["storage"])
-	if !storageName.MatchString(storage) {
-		panic("Nom PDF invalide")
-	}
-	if pdfHash(filepath.Join(a.cfg.DataDir, "pdf", storage)) != str(doc["sha256"]) {
-		fail(409, "L’empreinte du PDF a changé. Vérifiez le fichier original.")
-	}
-	select {
-	case a.uploadSlot <- struct{}{}:
-		defer func() { <-a.uploadSlot }()
-	default:
-		fail(429, "Un traitement PDF est déjà en cours. Réessayez dans quelques instants.")
-	}
-	file := temporaryExport(a.cfg.DataDir, ".annotated-*.pdf")
+	defer original.Close()
+	file := temporaryExport(workDir(root), ".annotated-*.pdf")
 	defer file.Close()
-	createAnnotatedPDF(r.Context(), a.cfg.DataDir, storage, remarks, decisions, file)
+	func() {
+		defer a.reservePDFWork()()
+		if pdfHashFrom(original) != str(doc["sha256"]) {
+			fail(409, "L’empreinte du PDF a changé. Vérifiez le fichier original.")
+		}
+		_, err := original.Seek(0, io.SeekStart)
+		must(err)
+		createAnnotatedPDF(r.Context(), original, remarks, decisions, file)
+	}()
 	_, err := file.Seek(0, io.SeekStart)
 	must(err)
 	name := fmt.Sprintf("document-%d-annote.pdf", id)
 	w.Header().Set("Content-Type", "application/pdf")
 	w.Header().Set("Content-Disposition", "attachment; filename="+name)
 	http.ServeContent(w, r, name, time.Time{}, file)
+}
+
+func (a *App) reservePDFWork() func() {
+	select {
+	case a.uploadSlot <- struct{}{}:
+		return func() { <-a.uploadSlot }
+	default:
+		fail(429, "Un traitement PDF est déjà en cours. Réessayez dans quelques instants.")
+		return nil
+	}
 }

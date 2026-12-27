@@ -33,10 +33,20 @@ func exportName(name string, id int64) string {
 }
 
 func (a *App) exportProject(w http.ResponseWriter, r *http.Request) {
-	p := pathID(r)
-	defer lockDataFiles(a.cfg.DataDir, false)()
-	// Copy the metadata under the same lock as other writes. The referenced
-	// original PDFs are immutable.
+	file, projectName := a.prepareProjectExport(r, pathID(r))
+	defer file.Close()
+	info, err := file.Stat()
+	must(err)
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": projectName + ".zip"}))
+	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+}
+
+func (a *App) prepareProjectExport(r *http.Request, p int64) (*os.File, string) {
+	// Keep immutable originals available by linking them before the active
+	// generation can change or the project can be deleted.
+	var snapshot string
+	defer func() { _ = os.RemoveAll(snapshot) }()
 	var manifest Row
 	var documents []Row
 	var projectName string
@@ -47,6 +57,9 @@ func (a *App) exportProject(w http.ResponseWriter, r *http.Request) {
 		defer a.mu.Unlock()
 		s := a.admin(r, false)
 		projectAccess(a.db, s, p)
+		var err error
+		snapshot, err = os.MkdirTemp(workDir(a.rootDir()), "project-")
+		must(err)
 		project := one(a.db, "SELECT id,name,email,created_at FROM projects WHERE id=?", p)
 		projectName = exportName(str(project["name"]), p)
 		phases := list(a.db, "SELECT * FROM phases WHERE project_id=? ORDER BY position,id", p)
@@ -56,6 +69,11 @@ func (a *App) exportProject(w http.ResponseWriter, r *http.Request) {
 		documents = list(a.db, `SELECT d.id,d.phase_id,d.name,d.storage,d.pages,d.size,d.sha256,d.created_at,`+reviewLockedSQL+` AS locked
 		 FROM documents d JOIN phases f ON f.id=d.phase_id WHERE f.project_id=? ORDER BY d.id`, p)
 		for _, d := range documents {
+			storage := str(d["storage"])
+			if !storageName.MatchString(storage) {
+				panic("Nom PDF invalide")
+			}
+			must(os.Link(filepath.Join(a.cfg.DataDir, "pdf", storage), filepath.Join(snapshot, storage)))
 			id := num(d["id"])
 			documentNames[id] = exportName(str(d["name"]), id)
 			d["comments"] = documentComments(a.db, id, s, "")
@@ -66,22 +84,19 @@ func (a *App) exportProject(w http.ResponseWriter, r *http.Request) {
 		}
 		manifest = Row{"portal_name": portalName(a.db), "studio_name": studioName(a.db), "project": project, "phases": phases, "documents": documents}
 	}()
-	select {
-	case a.uploadSlot <- struct{}{}:
-		defer func() { <-a.uploadSlot }()
-	default:
-		fail(429, "Un traitement PDF est déjà en cours. Réessayez dans quelques instants.")
-	}
-	file := temporaryExport(a.cfg.DataDir, ".project-export-*.zip")
-	defer file.Close()
+	defer a.reservePDFWork()()
+	file := temporaryExport(snapshot, ".project-export-*.zip")
+	complete := false
+	defer func() {
+		if !complete {
+			_ = file.Close()
+		}
+	}()
 	z := zip.NewWriter(file)
 	defer z.Close()
 	for _, d := range documents {
 		storage := str(d["storage"])
-		if !storageName.MatchString(storage) {
-			panic("Nom PDF invalide")
-		}
-		path := filepath.Join(a.cfg.DataDir, "pdf", storage)
+		path := filepath.Join(snapshot, storage)
 		folder := phaseNames[num(d["phase_id"])] + "/" + documentNames[num(d["id"])]
 		name := folder + "/original.pdf"
 		d["file"] = name
@@ -98,17 +113,19 @@ func (a *App) exportProject(w http.ResponseWriter, r *http.Request) {
 			if hex.EncodeToString(checksum.Sum(nil)) != str(d["sha256"]) {
 				fail(409, "L’empreinte d’un PDF a changé. Vérifiez le fichier original.")
 			}
+			comments := d["comments"].([]Row)
+			decisions := d["decisions"].([]Row)
+			if len(comments) == 0 && len(decisions) == 0 {
+				return
+			}
+			name := folder + "/annote.pdf"
+			entry, err = z.Create(name)
+			must(err)
+			_, err = original.Seek(0, io.SeekStart)
+			must(err)
+			createAnnotatedPDF(r.Context(), original, comments, decisions, entry)
+			d["annotated_file"] = name
 		}()
-		comments := d["comments"].([]Row)
-		decisions := d["decisions"].([]Row)
-		if len(comments) == 0 && len(decisions) == 0 {
-			continue
-		}
-		name = folder + "/annote.pdf"
-		entry, err := z.Create(name)
-		must(err)
-		createAnnotatedPDF(r.Context(), a.cfg.DataDir, storage, comments, decisions, entry)
-		d["annotated_file"] = name
 	}
 	entry, err := z.Create("projet.json")
 	must(err)
@@ -116,11 +133,8 @@ func (a *App) exportProject(w http.ResponseWriter, r *http.Request) {
 	encoder.SetIndent("", "  ")
 	must(encoder.Encode(manifest))
 	must(z.Close())
-	info, err := file.Stat()
-	must(err)
 	_, err = file.Seek(0, io.SeekStart)
 	must(err)
-	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": projectName + ".zip"}))
-	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+	complete = true
+	return file, projectName
 }

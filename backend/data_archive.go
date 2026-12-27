@@ -224,10 +224,23 @@ func (a *App) archiveRoot(r *http.Request, write bool) string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.admin(r, write)
+	return a.rootDir()
+}
+
+// Call under a.mu when resolving the root for an active request.
+func (a *App) rootDir() string {
 	if a.dataRoot != "" {
 		return a.dataRoot
 	}
 	return a.cfg.DataDir
+}
+
+// Work files live outside generations so an import can remove the old data
+// while a PDF is still being transferred or processed.
+func workDir(root string) string {
+	dir := filepath.Join(root, ".work")
+	must(os.MkdirAll(dir, 0700))
+	return dir
 }
 
 func (a *App) exportData(w http.ResponseWriter, r *http.Request) {
@@ -242,8 +255,6 @@ func (a *App) exportData(w http.ResponseWriter, r *http.Request) {
 	snapshot := filepath.Join(dir, "snapshot")
 	must(os.Mkdir(snapshot, 0700))
 	func() {
-		a.dataGate.Lock()
-		defer a.dataGate.Unlock()
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		a.admin(r, false)
@@ -347,8 +358,6 @@ func (a *App) importData(w http.ResponseWriter, r *http.Request) {
 	must(pointer.Sync())
 	must(pointer.Close())
 	func() {
-		a.dataGate.Lock()
-		defer a.dataGate.Unlock()
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		a.admin(r, true)
