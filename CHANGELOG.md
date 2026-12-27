@@ -4,6 +4,9 @@
 
 - Arrêt du serveur avec suivi des envois SMTP en cours, refus d’envoi sans configuration et annulation des envois en attente à l’import.
 - Téléchargements préparés avec affichage des erreurs, défilement réinitialisé au changement de page et copie du lien corrigée en HTTP.
+- Actualisation automatique suspendue lorsque l’onglet est masqué et déclenchée immédiatement à son retour au premier plan.
+- Désactivation des sourcemaps dans la compilation de l’interface.
+- Marge supérieure stabilisée sur les pages courtes jusqu’à 560 px de largeur.
 
 ## 1.0.5 — Confort tactile et notifications
 

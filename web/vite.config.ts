@@ -6,7 +6,7 @@ const outDir = resolve("backend/dist/web");
 
 export default defineConfig({
   root: "web",
-  build: { outDir, emptyOutDir: true, sourcemap: true },
+  build: { outDir, emptyOutDir: true, sourcemap: false },
   plugins: [
     {
       name: "pdfjs-assets",

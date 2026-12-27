@@ -552,8 +552,14 @@ document.addEventListener("keydown", (e) => {
 });
 
 let refreshing = false;
-setInterval(async () => {
-  if (refreshing || !state.auth || state.view === "setup-identity") return;
+async function refresh() {
+  if (
+    document.hidden ||
+    refreshing ||
+    !state.auth ||
+    state.view === "setup-identity"
+  )
+    return;
   refreshing = true;
   const session = state.auth;
   const navigation = state.navigationToken;
@@ -583,7 +589,10 @@ setInterval(async () => {
   } finally {
     refreshing = false;
   }
-}, 5000);
+}
+
+setInterval(refresh, 5000);
+document.addEventListener("visibilitychange", refresh);
 
 (async () => {
   try {

@@ -272,3 +272,7 @@ dialog .btn,.page-head .btn,.section-head .btn{overflow-wrap:anywhere}
   .doc-status .pill{white-space:normal;overflow-wrap:anywhere}
   .doc-status .dot{flex:none}
 }
+
+@media (max-width: 560px) {
+  .shell { grid-template-rows: auto 1fr; }
+}
