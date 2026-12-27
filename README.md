@@ -40,7 +40,7 @@ Variables facultatives dans `.env` :
 - `PUBLIC_URL` — adresse HTTPS pour les liens et les e-mails.
 - `IMAGE_TAG` — version de l’image, par défaut `latest`.
 - `ADMIN_PASSWORD` — mot de passe initial. Si vide, le premier visiteur le choisit.
-- `TRUSTED_PROXY` — désactivé par défaut. Utilisez `true` uniquement si les connexions provenant d’une adresse privée ou de bouclage passent par un proxy de confiance qui ajoute l’adresse source observée à la fin de `X-Forwarded-For` ou remplace l’en-tête par cette adresse. Pour ces connexions, Vali lit la dernière adresse de l’en-tête. Dans les autres cas, Vali utilise l’adresse de la connexion directe. La connexion administrateur est limitée à 15 tentatives par adresse sur dix minutes, avec remise à zéro après une connexion réussie.
+- `TRUSTED_PROXY` — désactivé par défaut. Activez-le (`true`) uniquement si les connexions à Vali depuis une IP privée ou de bouclage passent toutes par un proxy de confiance qui place l’IP source observée en dernier dans `X-Forwarded-For`.
 
 ## Utilisation et maintenance
 

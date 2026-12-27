@@ -1,6 +1,6 @@
 # Historique
 
-## Non publié
+## 1.0.6 — Discussion mobile et correctifs
 
 - Arrêt du serveur avec suivi des envois SMTP en cours, refus d’envoi sans configuration et annulation des envois en attente à l’import.
 - Téléchargements préparés avec affichage des erreurs, défilement réinitialisé au changement de page et copie du lien corrigée en HTTP.
@@ -9,6 +9,7 @@
 - Marge supérieure stabilisée sur les pages courtes jusqu’à 560 px de largeur.
 - Plus de place pour la discussion dans le visionneur administrateur sur mobile, avec une saisie repliable et des actions de relecture sur une ligne.
 - Le brouillon reste visible au passage en vue mobile et le bouton « Envoyer » reste désactivé pendant l’envoi, même après un changement de filtre ou de page.
+- Badges du README mis à jour automatiquement pour la version et la CI, et configuration de `TRUSTED_PROXY` simplifiée dans la documentation.
 
 ## 1.0.5 — Confort tactile et notifications
 
