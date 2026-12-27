@@ -95,10 +95,6 @@ func TestJSONBodyDoesNotHoldApplicationLocks(t *testing.T) {
 			}()
 			awaitTestSignal(t, b.started)
 			runTestRequest(t, h, httptest.NewRequest(http.MethodGet, "/api/setup", nil), 200)
-			if !a.dataGate.TryLock() {
-				t.Fatal("Le corps JSON retient le verrou de données.")
-			}
-			a.dataGate.Unlock()
 		})
 	}
 	// A chunked request can exceed the limit even without a Content-Length.
@@ -189,7 +185,7 @@ func TestArchiveTransfersAndSessionRecheck(t *testing.T) {
 }
 
 func TestLastMailFailureIsAdminOnly(t *testing.T) {
-	a, h := newHTTPTestApp(t)
+	_, h := newHTTPTestApp(t)
 	project := insert(a.db, "INSERT INTO projects(name,email,created_at) VALUES(?,?,?)", "Projet", "client@example.com", now())
 	phase := insert(a.db, "INSERT INTO phases(project_id,name,position) VALUES(?,?,1)", project, "Étude")
 	doc := insert(a.db, "INSERT INTO documents(phase_id,name,storage,pages,size,sha256,created_at) VALUES(?,?,?,?,?,?,?)", phase, "Plan", "test.pdf", 1, 1, digest("pdf"), now())

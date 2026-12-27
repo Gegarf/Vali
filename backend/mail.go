@@ -27,6 +27,7 @@ func (a *App) mailWorker(ctx context.Context) {
 		}
 	}
 }
+
 func (a *App) mailTick() {
 	defer func() {
 		if e := recover(); e != nil {
@@ -38,9 +39,6 @@ func (a *App) mailTick() {
 	n := func() Row {
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		if generation != a.cfg.DataDir {
-		return
-	}
 		generation = a.cfg.DataDir
 		cfg = a.cfg.smtpSettings()
 		if cfg.Host == "" {
@@ -52,6 +50,25 @@ func (a *App) mailTick() {
 	if n == nil {
 		return
 	}
+	attempts := num(n["attempts"]) + 1
+	err := sendMail(cfg, n, name)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	// Un import a pu remplacer la base pendant l'envoi.
+	if generation != a.cfg.DataDir {
+		return
+	}
+	if err == nil {
+		run(a.db, "UPDATE notifications SET status='sent',attempts=?,sent_at=?,last_error='' WHERE id=?", attempts, now(), n["id"])
+	} else {
+		status := "pending"
+		if attempts >= 5 {
+			status = "failed"
+		}
+		run(a.db, "UPDATE notifications SET status=?,attempts=?,last_error=?,next_attempt=? WHERE id=? AND status='pending'", status, attempts, "Échec SMTP (vérifier les paramètres et le serveur)", unix()+attempts*300, n["id"])
+		log.Print("Envoi SMTP échoué (paramètres ou connexion à vérifier)")
+	}
+}
 
 // Every delivery receives a reusable, independent link. Pending mail cannot
 // create access for a project whose access has been cut.
