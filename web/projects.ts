@@ -16,6 +16,7 @@ import {
   dialog,
   empty,
   es,
+  exportLink,
   field,
   form,
   icon,
@@ -287,9 +288,7 @@ function renderProject() {
     (admin
       ? btn(
           "share",
-          p.access_enabled
-            ? "Lien de partage"
-            : "Créer un lien de partage",
+          p.access_enabled ? "Lien de partage" : "Créer un lien de partage",
           "link",
         ) +
         (p.access_enabled
@@ -307,11 +306,7 @@ function renderProject() {
     '</h2><div class="row">' +
     (admin
       ? btn("project-mail", "Envois d’e-mails", "mail") +
-        '<a class="btn" href="/api/projects/' +
-        p.id +
-        '/export" download>' +
-        icon("download") +
-        " Exporter le projet</a>" +
+        exportLink("/projects/" + p.id + "/export", "Exporter le projet") +
         btn("new-phase", "Ajouter une phase", "plus", "primary")
       : "") +
     '</div></div><div class="phase-grid">' +
@@ -805,17 +800,15 @@ function purgeModal(scope: "project" | "phase" | "document", phaseID?: number) {
         (empty
           ? ""
           : "<p>Conservez les PDF annotés sur votre ordinateur avant de supprimer les données.</p>" +
-            '<a class="btn" href="/api/projects/' +
-            p.id +
-            '/export" download>' +
-            icon("download") +
-            " Télécharger le dossier ZIP avec les PDF annotés</a>" +
+            exportLink(
+              "/projects/" + p.id + "/export",
+              "Télécharger le dossier ZIP avec les PDF annotés",
+            ) +
             (scope === "document"
-              ? '<a class="btn" href="/api/documents/' +
-                id +
-                '/annotated" download>' +
-                icon("download") +
-                " Télécharger le PDF annoté actuel</a>"
+              ? exportLink(
+                  "/documents/" + id + "/annotated",
+                  "Télécharger le PDF annoté actuel",
+                )
               : "") +
             "<small>Les sauvegardes techniques antérieures suivent leur durée de conservation.</small>" +
             field(

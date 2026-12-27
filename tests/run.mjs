@@ -400,6 +400,18 @@ try {
     "X-CSRF-Token": session.csrf,
     "X-Vali-Confirmation": "IMPORTER",
   };
+  const archiveDB = new DatabaseSync(join(work, "data", "vali-go.sqlite3"));
+  const archivedNotification = archiveDB
+    .prepare(
+      "INSERT INTO notifications(project_id,document_id,email,kind,created_at) VALUES(?,?,?,'document',?)",
+    )
+    .run(
+      fixture.p.id,
+      fixture.d.id,
+      "client@example.invalid",
+      new Date().toISOString(),
+    ).lastInsertRowid;
+  archiveDB.close();
   const exported = await fetch(base + "/api/settings/export", { headers });
   assert.equal(exported.status, 200);
   const archive = await exported.arrayBuffer();
@@ -422,6 +434,17 @@ try {
   assert.equal((await fetch(base + "/api/session", { headers })).status, 401);
   const restored = await signIn(env.ADMIN_PASSWORD);
   assert.equal(restored.status, 200);
+  const notifications = await fetch(
+    base + "/api/projects/" + fixture.p.id + "/notifications",
+    {
+      headers: { Cookie: restored.cookie },
+    },
+  ).then((res) => res.json());
+  assert.equal(
+    notifications.find((n) => n.id === archivedNotification)?.status,
+    "cancelled",
+  );
+  assert.ok(notifications.some((n) => n.status === "sent"));
   const restoredPDF = await fetch(
     base + "/api/documents/" + fixture.d.id + "/file",
     { headers: { Cookie: restored.cookie } },

@@ -120,6 +120,24 @@ func TestArchiveTransfersAndSessionRecheck(t *testing.T) {
 		r.Header.Set("X-Vali-Confirmation", "IMPORTER")
 		return r
 	}
+	t.Run("téléchargement préparé réservé à la session", func(t *testing.T) {
+		w := runTestRequest(t, h, request(http.MethodGet, "/api/settings/export?prepare=1", nil), 200)
+		var prepared struct{ URL string }
+		must(json.Unmarshal(w.Body.Bytes(), &prepared))
+		if !strings.HasPrefix(prepared.URL, "/api/downloads/") {
+			t.Fatalf("Lien de téléchargement inattendu : %q", prepared.URL)
+		}
+		runTestRequest(t, h, httptest.NewRequest(http.MethodGet, prepared.URL, nil), 401)
+		other, _ := login()
+		r := httptest.NewRequest(http.MethodGet, prepared.URL, nil)
+		r.AddCookie(other)
+		runTestRequest(t, h, r, 404)
+		file := runTestRequest(t, h, request(http.MethodGet, prepared.URL, nil), 200)
+		if file.Header().Get("Content-Type") != "application/gzip" || file.Body.Len() == 0 {
+			t.Fatal("Archive préparée manquante")
+		}
+		runTestRequest(t, h, request(http.MethodGet, prepared.URL, nil), 404)
+	})
 	checkAvailable := func() {
 		runTestRequest(t, h, httptest.NewRequest(http.MethodGet, "/health", nil), 200)
 		runTestRequest(t, h, request(http.MethodGet, "/api/settings/storage", nil), 200)

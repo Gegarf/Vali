@@ -8,6 +8,7 @@ import {
   date,
   dialog,
   es,
+  exportLink,
   field,
   form,
   icon,
@@ -675,11 +676,19 @@ async function renderPage(positionPage?: (wrap: HTMLElement) => void) {
     if (state.renderTask === task) state.renderTask = null;
   }
   if (seq !== state.renderToken || !area.isConnected) return;
+  const pageChanged =
+    area.querySelector(".canvas-wrap")?.getAttribute("data-page") !==
+    wrap.dataset.page;
   area.replaceChildren(wrap);
+  if (pageChanged) area.scrollTo(0, 0);
   renderedWidth = layoutWidth;
   renderedZoom = zoom;
   positionPage?.(wrap);
   renderPins();
+  if (pageChanged)
+    area
+      .querySelector(".pin.active")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   $("#pageInput").value = String(state.page);
   showZoom(zoom);
   let prev = $('[data-action="prev-page"]'),
@@ -904,6 +913,7 @@ async function selectComment(id: number) {
     saveReadingPreferences();
     await renderPage();
   }
+  if (state.selected !== id) return;
   renderPins();
   renderComments();
   document
@@ -986,11 +996,9 @@ function decisionPanel(d: Doc, writable: boolean) {
   else html += '<div class="info">Les commentaires sont verrouillés.</div>';
   if (!state.draft && !unsent())
     html +=
-      '<div class="row"><a class="btn small" href="' +
-      previewURL("/api/documents/" + d.id + "/annotated") +
-      '" download>' +
-      icon("download") +
-      " PDF annoté</a></div>";
+      '<div class="row">' +
+      exportLink("/documents/" + d.id + "/annotated", "PDF annoté", "small") +
+      "</div>";
   return html + "</div>";
 }
 

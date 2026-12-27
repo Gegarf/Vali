@@ -6,6 +6,7 @@ import {
   dialog,
   endSession,
   es,
+  exportLink,
   field,
   form,
   icon,
@@ -64,7 +65,7 @@ function aboutPanel(s: Settings) {
     '<h2>Version</h2></div><div class="rule"></div>' +
     '<div class="version-summary"><div><small>Version installée</small><strong>v' +
     es(s.version) +
-    '</strong></div><div><small>Schéma SQLite</small><strong>' +
+    "</strong></div><div><small>Schéma SQLite</small><strong>" +
     String(s.schema_version).padStart(2, "0") +
     '</strong></div><span class="pill" id="versionStatus" aria-live="polite">Vérification…</span></div>' +
     '<div id="versionDetail" class="muted"></div><div class="settings-actions">' +
@@ -218,6 +219,7 @@ async function notifyModal(id: number) {
     body: string;
     kind: string;
     email: string;
+    smtp_configured: boolean;
   };
   const initial = await api<MailPreview>(endpoint);
   if (token !== state.navigationToken) return;
@@ -233,6 +235,9 @@ async function notifyModal(id: number) {
       "<p>Destinataire : <strong>" +
         es(initial.email) +
         "</strong></p>" +
+        (initial.smtp_configured
+          ? ""
+          : '<p class="warning">Configurez SMTP dans les paramètres avant d’envoyer un e-mail.</p>') +
         '<label>Modèle<select name="kind"><option value="document">Nouveau document</option><option value="reminder">Relance de relecture</option></select></label><div class="info" id="mailPreview" aria-live="polite">' +
         previewHTML(initial) +
         "</div>",
@@ -254,6 +259,7 @@ async function notifyModal(id: number) {
   const submit = dialog.querySelector<HTMLButtonElement>(
     'button[type="submit"]',
   )!;
+  submit.disabled = !initial.smtp_configured;
   let requestID = 0;
   const refresh = async () => {
     const request = ++requestID;
@@ -263,7 +269,7 @@ async function notifyModal(id: number) {
       const result = await api<MailPreview>(endpoint + "?kind=" + kind);
       if (request === requestID && select.isConnected && dialog.open) {
         preview.innerHTML = previewHTML(result);
-        submit.disabled = false;
+        submit.disabled = !initial.smtp_configured;
       }
     } catch (e) {
       if (request === requestID && select.isConnected && dialog.open)
@@ -330,9 +336,8 @@ async function settings() {
       '</div></section><section class="details"><div class="row">' +
       icon("download") +
       '<h2>Données du portail</h2></div><div class="rule"></div><p>Transférez l’ensemble des projets, PDF, commentaires et réglages dans une archive.</p>' +
-      '<div class="settings-actions"><a class="btn primary" href="/api/settings/export">' +
-      icon("download") +
-      "Exporter les données</a>" +
+      '<div class="settings-actions">' +
+      exportLink("/settings/export", "Exporter les données", "primary") +
       btn("import-data", "Importer une archive", "upload") +
       "</div><small>L’archive contient des informations confidentielles, dont les secrets SMTP et les clés de partage.</small></section>" +
       "</div>",

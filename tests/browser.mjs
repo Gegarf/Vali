@@ -2,6 +2,8 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 import fs from "node:fs/promises";
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:net";
 const BASE = process.env.TEST_URL || "http://127.0.0.1:18080";
 const { p, d, adminPassword, clientLink } = JSON.parse(
   await fs.readFile(
@@ -65,8 +67,9 @@ async function checkFeedback(width, storageState) {
     const close = toast.getByRole("button", { name: "Fermer le message" });
     const card = page.locator(`.proj[data-id="${p.id}"]`);
     const projectAPI = `${BASE}/api/projects/${p.id}`;
+    let projectError = "Projet indisponible.";
     await page.route(projectAPI, (route) =>
-      route.fulfill({ status: 500, json: { error: "Projet indisponible." } }),
+      route.fulfill({ status: 500, json: { error: projectError } }),
     );
     await card.waitFor();
     const box = await card.boundingBox();
@@ -90,6 +93,18 @@ async function checkFeedback(width, storageState) {
     await page.clock.runFor(7999);
     assert.ok(await toast.isVisible());
     await page.clock.runFor(1);
+    assert.ok(!(await toast.isVisible()));
+
+    projectError =
+      "Le projet n’a pas pu être ouvert. Le serveur est temporairement indisponible. Veuillez attendre quelques instants avant d’essayer de nouveau.";
+    await card.click({ force: true });
+    await toast.getByText(projectError, { exact: true }).waitFor();
+    await page.clock.runFor(8000);
+    assert.ok(await toast.isVisible());
+    const bounds = await toast.boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
+    if (hasTouch) await close.tap({ force: true });
+    else await close.click({ force: true });
     assert.ok(!(await toast.isVisible()));
 
     await page.unroute(projectAPI);
@@ -117,25 +132,95 @@ async function checkFeedback(width, storageState) {
     await page.clock.runFor(1);
     assert.ok(!(await toast.isVisible()));
 
-    const longError =
-      "Le lien de partage n’a pas pu être copié. Votre navigateur a refusé l’accès au presse-papiers. Vérifiez ses réglages et essayez de nouveau.";
-    await page.evaluate((text) => {
-      navigator.clipboard.writeText = async () => {
-        throw Error(text);
-      };
-    }, longError);
-    await copyLink.click({ force: true });
-    await toast.getByText(longError, { exact: true }).waitFor();
-    await page.clock.runFor(8000);
-    assert.ok(await toast.isVisible());
-    const bounds = await toast.boundingBox();
-    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
-    if (hasTouch) await close.tap({ force: true });
-    else await close.click({ force: true });
-    assert.ok(!(await toast.isVisible()));
+    if (!hasTouch) {
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, "clipboard", { value: undefined });
+        document.execCommand = (command) =>
+          command === "copy" &&
+          document.activeElement?.matches("dialog textarea") &&
+          document.activeElement.value ===
+            document.querySelector("#shareUrl").textContent;
+      });
+      await copyLink.click({ force: true });
+      await toast
+        .getByText("Copié dans le presse-papiers.", { exact: true })
+        .waitFor();
+      await page.clock.runFor(4000);
+      await page.evaluate(() => {
+        document.execCommand = () => false;
+      });
+      const manualCopy = page.waitForEvent("dialog");
+      const click = copyLink.click({ force: true });
+      const prompt = await manualCopy;
+      assert.equal(prompt.message(), "Copiez ce texte :");
+      assert.match(prompt.defaultValue(), /\/r\//);
+      await prompt.dismiss();
+      await click;
+      assert.ok(!(await toast.isVisible()));
+    }
   } finally {
     await page.close();
   }
+}
+
+async function checkExport(
+  page,
+  label,
+  endpoint,
+  extension,
+  checkExpiry = false,
+) {
+  const link = page.locator(`[href="${endpoint}"]`).filter({ hasText: label });
+  const preparation = new URL(endpoint, BASE);
+  preparation.searchParams.set("prepare", "1");
+  const release = Promise.withResolvers();
+  const error = "Le fichier ne peut pas être préparé.";
+  let requests = 0;
+  const mock = async (route) => {
+    requests++;
+    await release.promise;
+    await route.fulfill({ status: 409, json: { error } });
+  };
+  await page.route(preparation.href, mock);
+  try {
+    const request = page.waitForRequest(preparation.href);
+    await link.click();
+    await request;
+    const busy = page.getByRole("link", {
+      name: "Préparation du téléchargement…",
+    });
+    await busy.waitFor();
+    assert.equal(await busy.getAttribute("aria-disabled"), "true");
+    await busy.evaluate((el) => el.click());
+    release.resolve();
+    await page.locator("#toast").getByText(error, { exact: true }).waitFor();
+    assert.equal(requests, 1);
+  } finally {
+    release.resolve();
+    await page.unroute(preparation.href, mock);
+  }
+  if (checkExpiry) {
+    await page.route(
+      "**/api/downloads/*",
+      async (route) => {
+        const taken = await page.request.get(route.request().url());
+        assert.equal(taken.status(), 200);
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await link.click();
+    await page
+      .locator("#toast")
+      .getByText("Téléchargement indisponible ou expiré.", { exact: true })
+      .waitFor();
+  }
+  const downloading = page.waitForEvent("download");
+  await link.click();
+  const download = await downloading;
+  assert.ok(download.suggestedFilename().endsWith(extension));
+  assert.equal(await download.failure(), null);
+  return download;
 }
 
 try {
@@ -185,6 +270,17 @@ try {
   await a
     .getByRole("heading", { name: "Projet navigateur", exact: true })
     .waitFor();
+  const projectPath = new URL(a.url()).pathname.replace(
+    "/projets/",
+    "/api/projects/",
+  );
+  await checkExport(
+    a,
+    "Exporter le projet",
+    projectPath + "/export",
+    ".zip",
+    true,
+  );
   for (const width of narrowWidths) {
     await a.setViewportSize({ width, height: 900 });
     await checkNarrowLayout(a, width, "projet", [
@@ -414,11 +510,11 @@ try {
   if (await a.getByRole("button", { name: "E-mail", exact: true }).count())
     throw Error("Le lecteur contient encore un bouton E-mail");
   await a.getByRole("button", { name: "Retour au projet" }).click();
-  await a
+  const notify = a
     .locator(".doc-row")
     .filter({ hasText: "Détail A" })
-    .getByRole("button", { name: "E-mail", exact: true })
-    .click();
+    .getByRole("button", { name: "E-mail", exact: true });
+  await notify.click();
   await a
     .locator("#mailPreview strong")
     .filter({ hasText: "Nouveau document" })
@@ -428,11 +524,45 @@ try {
     .locator("#mailPreview strong")
     .filter({ hasText: "Rappel Détail A" })
     .waitFor();
-  await a
+  const send = a
     .locator("dialog")
-    .getByRole("button", { name: "Envoyer", exact: true })
-    .click();
-  await a.getByText("E-mail mis en file d’envoi.", { exact: true }).waitFor();
+    .getByRole("button", { name: "Envoyer", exact: true });
+  assert.ok(await send.isDisabled());
+  await a
+    .getByText(
+      "Configurez SMTP dans les paramètres avant d’envoyer un e-mail.",
+      { exact: true },
+    )
+    .waitFor();
+  await a.getByRole("button", { name: "Annuler", exact: true }).click();
+  const trap = createServer((socket) => socket.destroy());
+  trap.listen(0, "127.0.0.1");
+  await once(trap, "listening");
+  const smtp = {
+    port: String(trap.address().port),
+    mode: "tls",
+    from: "studio@example.invalid",
+  };
+  const session = await a.request
+    .get(BASE + "/api/session")
+    .then((res) => res.json());
+  const configureSMTP = async (host) => {
+    const res = await a.request.patch(BASE + "/api/settings/smtp", {
+      headers: { "X-CSRF-Token": session.csrf },
+      data: { ...smtp, host },
+    });
+    assert.equal(res.status(), 200);
+  };
+  try {
+    await configureSMTP("127.0.0.1");
+    await notify.click();
+    await a.locator("dialog select[name=kind]").selectOption("reminder");
+    await send.click();
+    await a.getByText("E-mail mis en file d’envoi.", { exact: true }).waitFor();
+  } finally {
+    trap.close();
+    await configureSMTP("");
+  }
   await a.getByRole("button", { name: "Envois d’e-mails" }).click();
   await a.locator("dialog").getByText("Relance ·", { exact: false }).waitFor();
   await a
@@ -792,6 +922,31 @@ try {
     () => document.querySelector("#canvasArea").scrollLeft < 100,
   );
   assert.equal(await c.locator("#pageInput").inputValue(), "2");
+  await widePage.evaluate((area) => area.scrollTo(200, 200));
+  await c.getByRole("button", { name: "Page précédente" }).click();
+  await c.locator('canvas[aria-label="Page 1 du document PDF"]').waitFor();
+  assert.deepEqual(
+    await widePage.evaluate((area) => [area.scrollLeft, area.scrollTop]),
+    [0, 0],
+  );
+  await c
+    .locator(".comment-card")
+    .filter({
+      hasText: "Remarque créée depuis le navigateur sur la deuxième page.",
+    })
+    .click();
+  await c.locator('canvas[aria-label="Page 2 du document PDF"]').waitFor();
+  await c.waitForFunction(() => {
+    const area = document.querySelector("#canvasArea").getBoundingClientRect();
+    const pin = document.querySelector(".pin.active")?.getBoundingClientRect();
+    return (
+      pin &&
+      pin.left >= area.left &&
+      pin.right <= area.right &&
+      pin.top >= area.top &&
+      pin.bottom <= area.bottom
+    );
+  });
   await c.getByRole("button", { name: "Ajuster à la largeur" }).click();
   await c.waitForFunction(
     () => document.querySelector("#zoomVal")?.textContent === "100 %",
@@ -836,9 +991,12 @@ try {
   await a
     .getByText("Avis global lors de la validation.", { exact: true })
     .waitFor();
-  const download = c.waitForEvent("download");
-  await c.getByRole("link", { name: "PDF annoté", exact: true }).click();
-  const annotated = await download;
+  const annotated = await checkExport(
+    c,
+    "PDF annoté",
+    `/api/documents/${d.id}/annotated`,
+    "-annote.pdf",
+  );
   if (
     !annotated.suggestedFilename().endsWith("-annote.pdf") ||
     !(await fs.readFile(await annotated.path()))
@@ -879,7 +1037,7 @@ try {
     .waitFor();
   await a
     .locator("dialog")
-    .getByText("Nouveau document ·", { exact: false })
+    .getByText("Nouveau document · client@example.com", { exact: true })
     .waitFor();
   await a
     .locator("dialog")
@@ -971,6 +1129,12 @@ try {
     .getByText("Dernière version stable · v0.9.4", { exact: true })
     .waitFor();
   await nav.getByRole("button", { name: "Paramètres", exact: true }).click();
+  await checkExport(
+    a,
+    "Exporter les données",
+    "/api/settings/export",
+    ".tar.gz",
+  );
   await a.getByRole("button", { name: "Modèles d’e-mails" }).click();
   await a.locator(".dialog-foot").scrollIntoViewIfNeeded();
   for (const width of narrowWidths) {

@@ -262,9 +262,9 @@ func (a *App) exportData(w http.ResponseWriter, r *http.Request) {
 	}()
 	path := filepath.Join(dir, "vali.tar.gz")
 	must(writeDataArchive(snapshot, path))
-	w.Header().Set("Content-Type", "application/gzip")
-	w.Header().Set("Content-Disposition", `attachment; filename="vali-donnees-`+now()[:10]+`.tar.gz"`)
-	http.ServeFile(w, r, path)
+	file, err := os.Open(path)
+	must(err)
+	a.serveExport(w, r, file, "vali-donnees-"+now()[:10]+".tar.gz", "application/gzip")
 }
 
 func (a *App) importData(w http.ResponseWriter, r *http.Request) {
@@ -335,6 +335,7 @@ func (a *App) importData(w http.ResponseWriter, r *http.Request) {
 	}
 	run(db, "DELETE FROM sessions")
 	run(db, "DELETE FROM pending_file_deletions")
+	run(db, "UPDATE notifications SET status='cancelled',last_error='' WHERE status='pending'")
 	run(db, "PRAGMA journal_mode=WAL")
 	run(db, "PRAGMA wal_checkpoint(TRUNCATE)")
 	// Flush imported files before publishing the pointer.

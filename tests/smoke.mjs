@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import fs from "node:fs/promises";
+import { createServer } from "node:net";
 const BASE = process.env.TEST_URL || "http://127.0.0.1:18080";
 const adminPassword = process.env.ADMIN_PASSWORD || "Admin-Test-2026!";
 const clientEmail = "client@example.com";
@@ -428,14 +430,40 @@ async function run() {
     await admin.call("/projects/" + p.id + "/notifications"),
     [],
   );
-  for (const kind of ["document", "reminder"])
-    await admin.call("/documents/" + d.id + "/notify", "POST", { kind });
-  let edited = await guest.call("/documents/" + d.id);
-  await guest.call(submit, "POST", {
-    status: "submitted",
-    version: edited.version,
-    note: "Avis global du client",
-  });
+  const missingSMTP = await admin.call(
+    "/documents/" + d.id + "/notify",
+    "POST",
+    { kind: "document" },
+    400,
+  );
+  assert.match(missingSMTP.error, /Configurez SMTP/);
+  assert.deepEqual(
+    await admin.call("/projects/" + p.id + "/notifications"),
+    [],
+  );
+  const smtpTrap = createServer((socket) => socket.destroy());
+  smtpTrap.listen(0, "127.0.0.1");
+  await once(smtpTrap, "listening");
+  const queueSMTP = {
+    host: "127.0.0.1",
+    port: String(smtpTrap.address().port),
+    mode: "tls",
+    from: "studio@example.invalid",
+  };
+  try {
+    await admin.call("/settings/smtp", "PATCH", queueSMTP);
+    for (const kind of ["document", "reminder"])
+      await admin.call("/documents/" + d.id + "/notify", "POST", { kind });
+    const edited = await guest.call("/documents/" + d.id);
+    await guest.call(submit, "POST", {
+      status: "submitted",
+      version: edited.version,
+      note: "Avis global du client",
+    });
+  } finally {
+    smtpTrap.close();
+    await admin.call("/settings/smtp", "PATCH", { ...queueSMTP, host: "" });
+  }
   const afterApproval = await guest.call("/documents/" + d.id);
   for (const kind of ["document", "reminder"])
     await admin.call("/documents/" + d.id + "/notify", "POST", { kind }, 409);

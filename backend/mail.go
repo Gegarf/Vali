@@ -23,12 +23,12 @@ func (a *App) mailWorker(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			a.mailTick()
+			a.mailTick(ctx)
 		}
 	}
 }
 
-func (a *App) mailTick() {
+func (a *App) mailTick(ctx context.Context) {
 	defer func() {
 		if e := recover(); e != nil {
 			log.Printf("Erreur file SMTP: %v", e)
@@ -39,6 +39,9 @@ func (a *App) mailTick() {
 	n := func() Row {
 		a.mu.Lock()
 		defer a.mu.Unlock()
+		if ctx.Err() != nil {
+			return nil
+		}
 		generation = a.cfg.DataDir
 		cfg = a.cfg.smtpSettings()
 		if cfg.Host == "" {
@@ -140,19 +143,22 @@ func sendSMTP(c smtpSettings, recipient, subject, message string) error {
 		return err
 	}
 	address := net.JoinHostPort(c.Host, c.Port)
-	d := net.Dialer{Timeout: 30 * time.Second}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	deadline, _ := ctx.Deadline()
+	d := net.Dialer{}
 	config := &tls.Config{ServerName: c.Host, MinVersion: tls.VersionTLS12}
-	var conn net.Conn
-	if c.Mode == "tls" {
-		conn, err = tls.DialWithDialer(&d, "tcp", address, config)
-	} else {
-		conn, err = d.Dial("tcp", address)
-	}
+	conn, err := d.DialContext(ctx, "tcp", address)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(60 * time.Second))
+	if err = conn.SetDeadline(deadline); err != nil {
+		return err
+	}
+	if c.Mode == "tls" {
+		conn = tls.Client(conn, config)
+	}
 	client, err := smtp.NewClient(conn, c.Host)
 	if err != nil {
 		return err
@@ -194,5 +200,11 @@ func sendSMTP(c smtpSettings, recipient, subject, message string) error {
 	if err = writer.Close(); err != nil {
 		return err
 	}
-	return client.Quit()
+	// DATA has been acknowledged. A disconnect or a failure during QUIT
+	// must not put an already accepted message back in the queue.
+	if quitDeadline := time.Now().Add(time.Second); quitDeadline.Before(deadline) {
+		_ = conn.SetDeadline(quitDeadline)
+	}
+	_ = client.Quit()
+	return nil
 }

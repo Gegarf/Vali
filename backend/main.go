@@ -37,6 +37,7 @@ type App struct {
 	archiveMu  sync.Mutex
 	dataRoot   string
 	uploadSlot chan struct{}
+	downloads  map[string]preparedDownload
 }
 type jsonHandler func(http.ResponseWriter, *http.Request) any
 
@@ -152,6 +153,7 @@ func (a *App) handler() http.Handler {
 	a.registerProjects(m)
 	a.registerDocuments(m)
 	a.registerSettings(m)
+	m.HandleFunc("GET /api/downloads/{token}", a.downloadPreparedExport)
 	web, err := fs.Sub(webFiles, "dist/web")
 	must(err)
 	index, err := fs.ReadFile(web, "index.html")
@@ -224,26 +226,47 @@ func main() {
 	c.DataDir = activeDataDir(root)
 	db := initDB(c)
 	a := &App{cfg: c, db: db, dataRoot: root, uploadSlot: make(chan struct{}, 1)}
-	defer func() {
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		a.db.Close()
-	}()
 	cleanupData(root, c.DataDir)
 	must(os.RemoveAll(filepath.Join(root, ".work")))
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
-	go a.mailWorker(ctx)
-	go a.fileDeletionWorker(ctx)
-	srv := &http.Server{Addr: net.JoinHostPort(c.Host, c.Port), Handler: a.handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 8 * time.Minute, WriteTimeout: 8 * time.Minute, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32768}
+	var workers sync.WaitGroup
+	workers.Go(func() { a.mailWorker(ctx) })
+	workers.Go(func() { a.fileDeletionWorker(ctx) })
+	workersDone := make(chan struct{})
 	go func() {
-		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		_ = srv.Shutdown(shutdown)
+		workers.Wait()
+		close(workersDone)
 	}()
-	log.Printf("Vali %s, écoute %s", version, srv.Addr)
-	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		panic(err)
+	srv := &http.Server{Addr: net.JoinHostPort(c.Host, c.Port), Handler: a.handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 8 * time.Minute, WriteTimeout: 8 * time.Minute, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32768}
+	serveDone := make(chan error, 1)
+	go func() {
+		log.Printf("Vali %s, écoute %s", version, srv.Addr)
+		serveDone <- srv.ListenAndServe()
+	}()
+	var serveErr error
+	select {
+	case <-ctx.Done():
+	case serveErr = <-serveDone:
+	}
+	stop()
+	// Leave time for process exit before Compose's 30-second stop deadline.
+	shutdown, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	shutdownErr := srv.Shutdown(shutdown)
+	if shutdownErr != nil {
+		_ = srv.Close()
+		log.Print("Délai d’arrêt HTTP dépassé")
+	}
+	select {
+	case <-workersDone:
+		if shutdownErr == nil {
+			_ = a.db.Close()
+		}
+	case <-shutdown.Done():
+		log.Print("Délai d’arrêt des tâches de fond dépassé")
+	}
+	if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+		panic(serveErr)
 	}
 }

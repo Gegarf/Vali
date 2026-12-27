@@ -122,6 +122,9 @@ func (a *App) registerSettings(m *http.ServeMux) {
 			if num(p["access_enabled"]) == 0 {
 				fail(409, "L’accès client est coupé.")
 			}
+			if a.cfg.smtpSettings().Host == "" {
+				bad("Configurez SMTP dans les paramètres avant d’envoyer un e-mail.")
+			}
 			if a.cfg.PublicURL == "" {
 				bad("Configurez l’adresse publique du portail (PUBLIC_URL) avant d’envoyer un e-mail.")
 			}
@@ -148,6 +151,7 @@ func (a *App) registerSettings(m *http.ServeMux) {
 		}
 		n["subject"], n["body"] = emailTemplates(a.db).message(kind)
 		n["link"] = a.cfg.requestURL(r) + "/r/[lien privé généré à l’envoi]"
+		n["smtp_configured"] = a.cfg.smtpSettings().Host != ""
 		n["organisation"] = studioName(a.db)
 		subject, message := renderMail(n, portalName(a.db))
 		n["subject"], n["body"] = subject, message

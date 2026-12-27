@@ -22,6 +22,7 @@ import {
   brand,
   clientPage,
   copy,
+  downloadExport,
   dialog,
   endSession,
   icon,
@@ -330,6 +331,9 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
     }
     case "copy-link":
       await copy($("#shareUrl").textContent || "");
+      break;
+    case "download-export":
+      await downloadExport(el as HTMLAnchorElement);
       break;
     case "new-phase":
       await phaseModal();

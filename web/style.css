@@ -138,6 +138,7 @@ dialog{border-radius:2px;border-color:#e6ded5;box-shadow:0 20px 80px #02020222}d
 #toast.dismissible{pointer-events:auto;cursor:pointer;padding-right:7px}
 #toast.dismissible button{display:grid;place-items:center;flex:none;width:44px;height:44px}
 
+.btn[aria-busy="true"]{cursor:progress;white-space:normal}
 :is(button,.btn,.proj,.doc-row,.comment-card,.viewer-doc):not(:disabled):not([aria-disabled="true"]):active{
   filter:brightness(.93);
 }

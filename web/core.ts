@@ -292,21 +292,109 @@ function clientPage() {
   return location.pathname === "/projet";
 }
 
-function copy(txt: string) {
-  if (navigator.clipboard && window.isSecureContext)
-    return navigator.clipboard
-      .writeText(txt)
-      .then(() => toast("Copié dans le presse-papiers."));
-  let input = document.createElement("textarea");
-  input.value = txt;
-  input.style.position = "fixed";
-  input.style.opacity = "0";
-  document.body.append(input);
-  input.select();
-  let ok = document.execCommand("copy");
-  input.remove();
-  if (ok) toast("Copié dans le presse-papiers.");
+async function copy(txt: string) {
+  let copied = false;
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(txt);
+      copied = true;
+    } catch {
+      // The browser may refuse clipboard access even in a secure context.
+    }
+  } else {
+    const input = document.createElement("textarea");
+    const focused = document.activeElement;
+    input.value = txt;
+    input.style.position = "fixed";
+    input.style.opacity = "0";
+    (dialog.open ? dialog : document.body).append(input);
+    try {
+      input.select();
+      copied = document.execCommand("copy");
+    } catch {
+      // Some browsers disallow the command.
+    } finally {
+      input.remove();
+      if (focused instanceof HTMLElement)
+        focused.focus({ preventScroll: true });
+    }
+  }
+  if (copied) toast("Copié dans le presse-papiers.");
   else window.prompt("Copiez ce texte :", txt);
+}
+
+const pendingExports = new Set<string>();
+const preparingExport = "Préparation du téléchargement…";
+
+function exportLink(path: string, label: string, style = "") {
+  const href = previewURL("/api" + path);
+  const busy = pendingExports.has(href);
+  return (
+    '<a class="btn ' +
+    style +
+    '" href="' +
+    es(href) +
+    '" data-action="download-export" data-label="' +
+    es(label) +
+    '"' +
+    (busy ? ' aria-busy="true" aria-disabled="true"' : "") +
+    ">" +
+    icon("download") +
+    "<span>" +
+    es(busy ? preparingExport : label) +
+    "</span></a>"
+  );
+}
+
+async function downloadExport(link: HTMLAnchorElement) {
+  const href = link.getAttribute("href")!;
+  if (pendingExports.has(href)) return;
+  const update = (busy: boolean) => {
+    for (const el of document.querySelectorAll<HTMLAnchorElement>(
+      '[data-action="download-export"]',
+    )) {
+      if (el.getAttribute("href") !== href) continue;
+      if (busy) {
+        el.setAttribute("aria-busy", "true");
+        el.setAttribute("aria-disabled", "true");
+      } else {
+        el.removeAttribute("aria-busy");
+        el.removeAttribute("aria-disabled");
+      }
+      el.querySelector("span:last-child")!.textContent = busy
+        ? preparingExport
+        : el.dataset.label!;
+    }
+  };
+  pendingExports.add(href);
+  update(true);
+  try {
+    const path = new URL(link.href).pathname.slice("/api".length);
+    const { url } = await api<{ url: string }>(path + "?prepare=1");
+    const transfer = document.createElement("iframe");
+    transfer.hidden = true;
+    transfer.sandbox.add("allow-same-origin", "allow-downloads");
+    transfer.src = url;
+    const cleanup = setTimeout(() => transfer.remove(), 10 * 60 * 1000);
+    transfer.onload = () => {
+      const body = transfer.contentDocument?.body?.textContent?.trim();
+      if (!body) return;
+      clearTimeout(cleanup);
+      transfer.remove();
+      try {
+        toast(
+          JSON.parse(body).error || "Téléchargement indisponible.",
+          "error",
+        );
+      } catch {
+        toast("Téléchargement indisponible.", "error");
+      }
+    };
+    document.body.append(transfer);
+  } finally {
+    pendingExports.delete(href);
+    update(false);
+  }
 }
 
 let historyPosition = Number(history.state?.valiPosition) || 0;
@@ -512,6 +600,8 @@ export {
   btn,
   clientPage,
   copy,
+  exportLink,
+  downloadExport,
   count,
   date,
   dateOnly,

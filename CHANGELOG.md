@@ -1,5 +1,10 @@
 # Historique
 
+## Non publié
+
+- Arrêt du serveur avec suivi des envois SMTP en cours, refus d’envoi sans configuration et annulation des envois en attente à l’import.
+- Téléchargements préparés avec affichage des erreurs, défilement réinitialisé au changement de page et copie du lien corrigée en HTTP.
+
 ## 1.0.5 — Confort tactile et notifications
 
 - Messages d’erreur affichés plus longtemps et refermables, avec un retour visuel au toucher sur les actions principales.

@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -34,12 +33,7 @@ func exportName(name string, id int64) string {
 
 func (a *App) exportProject(w http.ResponseWriter, r *http.Request) {
 	file, projectName := a.prepareProjectExport(r, pathID(r))
-	defer file.Close()
-	info, err := file.Stat()
-	must(err)
-	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": projectName + ".zip"}))
-	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+	a.serveExport(w, r, file, projectName+".zip", "application/zip")
 }
 
 func (a *App) prepareProjectExport(r *http.Request, p int64) (*os.File, string) {

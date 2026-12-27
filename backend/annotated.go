@@ -148,7 +148,12 @@ func (a *App) annotatedPDF(w http.ResponseWriter, r *http.Request) {
 	}()
 	defer original.Close()
 	file := temporaryExport(workDir(root), ".annotated-*.pdf")
-	defer file.Close()
+	prepared := false
+	defer func() {
+		if !prepared {
+			_ = file.Close()
+		}
+	}()
 	func() {
 		defer a.reservePDFWork()()
 		if pdfHashFrom(original) != str(doc["sha256"]) {
@@ -161,9 +166,8 @@ func (a *App) annotatedPDF(w http.ResponseWriter, r *http.Request) {
 	_, err := file.Seek(0, io.SeekStart)
 	must(err)
 	name := fmt.Sprintf("document-%d-annote.pdf", id)
-	w.Header().Set("Content-Type", "application/pdf")
-	w.Header().Set("Content-Disposition", "attachment; filename="+name)
-	http.ServeContent(w, r, name, time.Time{}, file)
+	prepared = true
+	a.serveExport(w, r, file, name, "application/pdf")
 }
 
 func (a *App) reservePDFWork() func() {

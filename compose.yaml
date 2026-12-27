@@ -1,6 +1,7 @@
 services:
   vali:
     image: ghcr.io/gegarf/vali:${IMAGE_TAG:-latest}
+    container_name: vali
     restart: unless-stopped
     environment:
       PUBLIC_URL: ${PUBLIC_URL:-}
