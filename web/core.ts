@@ -298,7 +298,11 @@ function setTheme(dark: boolean) {
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", dark ? "#201a16" : "#ffffff");
 }
-setTheme(sessionStorage.getItem("vali-theme") === "dark");
+let savedTheme: string | null = null;
+try {
+  savedTheme = sessionStorage.getItem("vali-theme");
+} catch {}
+setTheme(savedTheme === "dark");
 
 function themeButton() {
   const dark = document.documentElement.dataset.theme === "dark";
@@ -314,7 +318,9 @@ function themeButton() {
 
 function toggleTheme() {
   const dark = document.documentElement.dataset.theme !== "dark";
-  sessionStorage.setItem("vali-theme", dark ? "dark" : "light");
+  try {
+    sessionStorage.setItem("vali-theme", dark ? "dark" : "light");
+  } catch {}
   setTheme(dark);
   document
     .querySelector<HTMLButtonElement>('[data-action="toggle-theme"]')
