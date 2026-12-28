@@ -110,10 +110,10 @@ func (t EmailTemplates) message(kind string) (string, string) {
 
 func emailTemplates(q Store) EmailTemplates {
 	t := EmailTemplates{
-		DocumentSubject: "{portail} — Nouveau document : {document}",
-		DocumentBody:    "Bonjour,\n\nUn nouveau document est disponible pour votre projet « {projet} » : {document}.\n\nVous pouvez le relire ici :\n{lien}\n\n{organisation}",
-		ReminderSubject: "{portail} — Rappel de relecture : {document}",
-		ReminderBody:    "Bonjour,\n\nNous vous invitons à terminer la relecture du document « {document} » pour le projet « {projet} ».\n\nVotre lien privé :\n{lien}\n\n{organisation}",
+		DocumentSubject: "{portail} — Nouveau document : {document}",
+		DocumentBody:    "Bonjour,\n\nUn nouveau document est disponible pour votre projet « {projet} » : {document}.\n\nVous pouvez le relire ici :\n{lien}\n\n{organisation}",
+		ReminderSubject: "{portail} — Relance de relecture : {document}",
+		ReminderBody:    "Bonjour,\n\nNous vous invitons à terminer la relecture du document « {document} » pour le projet « {projet} ».\n\nVotre lien privé :\n{lien}\n\n{organisation}",
 	}
 	if row := first(q, "SELECT value FROM settings WHERE key='email_templates'"); row != nil {
 		must(json.Unmarshal([]byte(str(row["value"])), &t))

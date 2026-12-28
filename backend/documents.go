@@ -88,7 +88,7 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 			n, copyErr := io.Copy(io.MultiWriter(out, checksum), io.LimitReader(part, maxPDF+1))
 			if copyErr != nil || n > maxPDF {
 				_ = out.Close()
-				bad("Envoi interrompu ou PDF limité à 50 Mo.")
+				bad("Envoi interrompu, ou PDF supérieur à 50 Mo.")
 			}
 			syncErr := out.Sync()
 			closeErr := out.Close()
@@ -296,7 +296,7 @@ func addComment(q Store, s Session, key string, d int64, access, b Row) int64 {
 	if s.Role == "client" {
 		owner = key
 		if page == 0 {
-			bad("Cliquez sur le PDF pour ajouter une remarque.")
+			bad("Touchez ou cliquez sur le PDF pour ajouter une remarque.")
 		}
 	}
 	c := insert(q, "INSERT INTO comments(document_id,page,x,y,body,author,role,owner_hash,created_at) VALUES(?,?,?,?,?,?,?,?,?)", d, page, x, y, clean(b["body"], 6000), s.Name, s.Role, owner, now())

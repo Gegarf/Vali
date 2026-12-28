@@ -42,9 +42,12 @@ func TestAnnotatedExport(t *testing.T) {
 	original := samplePlan()
 	path := filepath.Join(dir, "pdf", storage)
 	must(os.WriteFile(path, original, 0600))
-	remarks := []Row{{"page": 1, "x": 0.25, "y": 0.5, "number": 1, "author": "Client", "body": "Déplacer la cloison", "created_at": now()}, {"page": 0, "number": 2, "body": "Avis général"}}
+	remarks := []Row{
+		{"page": 1, "x": 0.25, "y": 0.5, "number": 1, "author": "Client", "body": "Déplacer la cloison", "created_at": "2026-12-27T19:09:25.123Z", "edited_at": "2026-12-27T19:12:00Z"},
+		{"page": 0, "number": 2, "body": "Avis général", "created_at": "date illisible"},
+	}
 	var output bytes.Buffer
-	decisions := []Row{{"status": "acknowledged", "author": "Studio", "note": "Remarques prises en compte"}}
+	decisions := []Row{{"status": "acknowledged", "author": "Studio", "note": "Remarques prises en compte", "created_at": "2027-07-01T22:30:00Z"}}
 	createAnnotatedPDF(context.Background(), bytes.NewReader(original), remarks, decisions, &output)
 	ctx := context.Background()
 	pdf, err := api.ReadAndValidate(ctx, bytes.NewReader(output.Bytes()), pdfConfiguration())
@@ -58,8 +61,13 @@ func TestAnnotatedExport(t *testing.T) {
 	var pin, discussion bool
 	for _, a := range anns[1][model.AnnText].Map {
 		rect := a.Rectangle()
-		pin = pin || (rect.LL.X == 138.75 && rect.LL.Y == 411 && strings.Contains(a.ContentString(), "Déplacer la cloison"))
-		discussion = discussion || (strings.Contains(a.ContentString(), "Avis général") && strings.Contains(a.ContentString(), "Remarques prises en compte"))
+		// pdfcpu's annotation listing strips line breaks from the contents.
+		comment := "27/12/2026 à 20:09Déplacer la cloisonModifiée : 27/12/2026 à 20:12"
+		content := a.ContentString()
+		pin = pin || (rect.LL.X == 138.75 && rect.LL.Y == 411 && strings.Contains(content, comment))
+		discussion = discussion || (strings.Contains(content, comment) &&
+			strings.Contains(content, "date illisibleAvis général") &&
+			strings.Contains(content, "02/07/2027 à 00:30Remarques prises en compte"))
 	}
 	if !pin || !discussion {
 		t.Fatal("repère ou discussion manquant dans le PDF annoté")

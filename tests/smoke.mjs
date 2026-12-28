@@ -652,6 +652,10 @@ async function run() {
     403,
   );
   const models = await admin.call("/settings/email-templates");
+  assert.equal(
+    models.reminder_subject,
+    "{portail} — Relance de relecture : {document}",
+  );
   const longBody = "a".repeat(5994) + "{lien}";
   await admin.call("/settings/email-templates", "PATCH", {
     ...models,

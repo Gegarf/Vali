@@ -51,7 +51,7 @@ func (a *App) registerSettings(m *http.ServeMux) {
 				} else {
 					raw, err := base64.StdEncoding.DecodeString(str(logo))
 					if err != nil || len(raw) > 700*1024 {
-						bad("Logo invalide (700 Ko maximum).")
+						bad("Logo invalide (700 Ko maximum).")
 					}
 					cfg, format, err := image.DecodeConfig(bytes.NewReader(raw))
 					if err != nil || (format != "png" && format != "jpeg") || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 2048 || cfg.Height > 2048 {

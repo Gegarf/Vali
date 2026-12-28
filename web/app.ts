@@ -99,11 +99,11 @@ function loginPage(initial = false) {
     (initial
       ? "Configurer le portail."
       : studioName
-        ? "Bienvenue à " + es(studioName) + "."
+        ? "Bienvenue chez " + es(studioName) + "."
         : "Connexion au portail.") +
     "</h1><p>" +
     (initial
-      ? "Choisissez votre mot de passe administrateur (12 caractères minimum)."
+      ? "Choisissez votre mot de passe administrateur (12 caractères minimum)."
       : "Connectez-vous pour partager vos documents et recueillir les validations de vos clients.") +
     '</p><form class="form" id="loginForm">' +
     (initial
@@ -251,7 +251,7 @@ async function openAdminView() {
 
 function confirmNavigation() {
   return (
-    !unsent() || confirm("Quitter et abandonner les remarques non envoyées ?")
+    !unsent() || confirm("Quitter et abandonner les remarques non envoyées ?")
   );
 }
 
@@ -414,7 +414,7 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
     case "edit-comment": {
       if (!canWrite() || state.draft) break;
       const c = state.doc!.comments.find((c) => c.id === id && c.mine);
-      if (!c || (unsent() && !confirm("Abandonner le commentaire en cours ?")))
+      if (!c || (unsent() && !confirm("Abandonner le commentaire en cours ?")))
         break;
       state.draft = { editId: id, page: c.page, x: c.x, y: c.y };
       renderComments();
@@ -423,7 +423,7 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
       break;
     }
     case "delete-comment":
-      if (confirm("Supprimer cette remarque ?")) {
+      if (confirm("Supprimer cette remarque ?")) {
         await api("/comments/" + id, "DELETE");
         if (state.selected === id) state.selected = null;
         await reloadDoc(true);

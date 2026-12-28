@@ -1,5 +1,10 @@
 # Historique
 
+## À venir
+
+- Textes français et typographie harmonisés, et dates des annotations PDF affichées à l’heure de Paris.
+- En-têtes de phase teintés pour mieux les distinguer des lignes de documents PDF.
+
 ## 1.0.6 — Discussion mobile et correctifs
 
 - Arrêt du serveur avec suivi des envois SMTP en cours, refus d’envoi sans configuration et annulation des envois en attente à l’import.

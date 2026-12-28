@@ -152,7 +152,7 @@ func (a *App) createPhase(w http.ResponseWriter, r *http.Request) any {
 		}
 		position := num(one(q, "SELECT COALESCE(MAX(position),0) AS position FROM phases WHERE project_id=?", p)["position"]) + 1
 		if position > 9999 {
-			fail(409, "Aucun numéro de tri disponible.")
+			fail(409, "Aucun ordre d’affichage disponible.")
 		}
 		f := insert(q, "INSERT INTO phases(project_id,name,position) VALUES(?,?,?)", p, name, position)
 		audit(q, p, s.Name, "Ajout d’une phase", name)

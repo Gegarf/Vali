@@ -152,7 +152,7 @@ async function checkFeedback(width, storageState) {
       const manualCopy = page.waitForEvent("dialog");
       const click = copyLink.click({ force: true });
       const prompt = await manualCopy;
-      assert.equal(prompt.message(), "Copiez ce texte :");
+      assert.equal(prompt.message(), "Copiez ce texte :");
       assert.match(prompt.defaultValue(), /\/r\//);
       await prompt.dismiss();
       await click;
@@ -551,7 +551,7 @@ try {
   const preview = await previewPromise;
   await preview.getByRole("heading", { name: "Documents partagés" }).waitFor();
   assert.equal(
-    await preview.getByRole("button", { name: "À propos de" }).count(),
+    await preview.getByRole("button", { name: "À propos" }).count(),
     0,
   );
   if (
@@ -717,7 +717,9 @@ try {
   )
     throw Error("Le téléchargement de l’original est encore visible");
   await c
-    .getByText("Cliquez sur le PDF pour ajouter une remarque.", { exact: true })
+    .getByText("Touchez ou cliquez sur le PDF pour ajouter une remarque.", {
+      exact: true,
+    })
     .waitFor();
   if (await c.locator("#commentBody").count())
     throw Error("Commentaire client possible sans repère");
@@ -866,10 +868,10 @@ try {
     event("touchmove", 10);
     const min = zoom();
     event("touchcancel");
-    const cancelled = !wrap.style.transform && zoom() === "100 %";
+    const cancelled = !wrap.style.transform && zoom() === "100 %";
     event("touchstart", 40);
     event("touchend");
-    const unchanged = !wrap.style.transform && zoom() === "100 %";
+    const unchanged = !wrap.style.transform && zoom() === "100 %";
     event("touchstart", 40);
     event("touchmove", 80, 8, 7);
     const preview = wrap.getBoundingClientRect();
@@ -888,10 +890,10 @@ try {
       previewY: preview.top + preview.height * 0.3,
     };
   });
-  assert.equal(pinch.max, "400 %");
-  assert.equal(pinch.min, "50 %");
+  assert.equal(pinch.max, "400 %");
+  assert.equal(pinch.min, "50 %");
   assert.ok(pinch.cancelled && pinch.unchanged);
-  assert.equal(pinch.size, "200 %");
+  assert.equal(pinch.size, "200 %");
   assert.equal(pinch.widthRatio, 2);
   assert.ok(Math.abs(pinch.x - pinch.previewX) < 1);
   assert.ok(Math.abs(pinch.y - pinch.previewY) < 1);
@@ -909,7 +911,7 @@ try {
   assert.ok(Math.abs(finalPage.y + finalPage.height * 0.3 - pinch.y) < 2);
   await c.getByRole("button", { name: "Ajuster à la largeur" }).click();
   await c.waitForFunction(
-    () => document.querySelector("#zoomVal")?.textContent === "100 %",
+    () => document.querySelector("#zoomVal")?.textContent === "100 %",
   );
   const drawn = await c.locator("canvas.page-canvas").elementHandle();
   await c.setViewportSize({ width: 390, height: 740 });
@@ -955,18 +957,18 @@ try {
     .locator("#canvasArea")
     .dispatchEvent("wheel", { ctrlKey: true, deltaY: -24, cancelable: true });
   await c.waitForFunction(
-    () => document.querySelector("#zoomVal")?.textContent === "105 %",
+    () => document.querySelector("#zoomVal")?.textContent === "105 %",
   );
   await c
     .locator("#canvasArea")
     .dispatchEvent("wheel", { ctrlKey: true, deltaY: -96, cancelable: true });
   await c.waitForFunction(
-    () => document.querySelector("#zoomVal")?.textContent === "125 %",
+    () => document.querySelector("#zoomVal")?.textContent === "125 %",
   );
   await c.reload();
   await c.locator('canvas[aria-label="Page 2 du document PDF"]').waitFor();
   await c.waitForFunction(
-    () => document.querySelector("#zoomVal")?.textContent === "125 %",
+    () => document.querySelector("#zoomVal")?.textContent === "125 %",
   );
   if ((await c.locator("#pageInput").inputValue()) !== "2")
     throw Error("Page perdue au rechargement");
@@ -974,7 +976,7 @@ try {
     .getByRole("button", { name: "Ajuster à la largeur", exact: true })
     .click();
   await c.waitForFunction(
-    () => document.querySelector("#zoomVal")?.textContent === "100 %",
+    () => document.querySelector("#zoomVal")?.textContent === "100 %",
   );
   await c.locator("#canvasArea").evaluate((area) => {
     for (let step = 0; step < 12; step++) {
@@ -988,7 +990,7 @@ try {
     }
   });
   await c.waitForFunction(
-    () => document.querySelector("#zoomVal")?.textContent === "400 %",
+    () => document.querySelector("#zoomVal")?.textContent === "400 %",
   );
   const canvasSize = await c
     .locator("canvas.page-canvas")
@@ -1046,7 +1048,7 @@ try {
   assert.equal(await c.locator("#pageInput").inputValue(), "2");
   await c.getByRole("button", { name: "Ajuster à la largeur" }).click();
   await c.waitForFunction(
-    () => document.querySelector("#zoomVal")?.textContent === "100 %",
+    () => document.querySelector("#zoomVal")?.textContent === "100 %",
   );
   await c.locator(".comment-card").first().waitFor();
   if (
@@ -1190,13 +1192,14 @@ try {
   assert.deepEqual(await nav.getByRole("button").allTextContents(), [
     "Projets",
     "Paramètres",
-    "À propos de",
+    "À propos",
   ]);
-  const about = nav.getByRole("button", { name: "À propos de", exact: true });
+  const about = nav.getByRole("button", { name: "À propos", exact: true });
   await about.click();
   await a
     .getByRole("heading", { name: "À propos de Vali", exact: true })
     .waitFor();
+  assert.equal(await a.locator(".crumb").textContent(), "À propos");
   assert.equal(await about.getAttribute("aria-current"), "page");
   assert.equal(new URL(a.url()).pathname, "/a-propos");
   await a.reload();

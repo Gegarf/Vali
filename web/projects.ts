@@ -442,7 +442,7 @@ function phaseHTML(f: Phase) {
           )
           .join("") +
         "</div>"
-      : '<div style="padding:0 18px 14px;color:var(--muted);font-size:12px">Aucun document partagé.</div>') +
+      : '<div style="padding:14px 18px;color:var(--muted);font-size:12px">Aucun document partagé.</div>') +
     "</section>"
   );
 }
@@ -494,7 +494,7 @@ function projectEdit() {
       if (
         String(v.email).trim() !== p.email &&
         !confirm(
-          "Changer l’adresse e-mail révoquera le lien et les sessions du client et supprimera les envois non effectués. Confirmer le changement ?",
+          "Changer l’adresse e-mail révoquera le lien et les sessions du client et supprimera les envois non effectués. Confirmer le changement ?",
         )
       ) {
         const submit =
@@ -565,7 +565,7 @@ async function phaseModal(id?: number) {
         ) +
           field(
             "position",
-            "Numéro de tri",
+            "Ordre d’affichage",
             phase.position,
             'required type="number" min="1" max="9999"',
           ) +
@@ -638,17 +638,17 @@ function uploadModal(id: number, dropped?: FileList) {
   modal(
     "Ajouter un document",
     form(
-      '<p class="muted">Phase : ' +
+      '<p class="muted">Phase : ' +
         es(phase?.name) +
         "</p>" +
         field("title", "Titre du document", "", 'required maxlength="180"') +
-        '<label class="upload-zone">Déposer ou sélectionner un PDF<input type="file" name="file" accept="application/pdf,.pdf" required></label><small>50 Mo maximum.</small><progress id="uploadProgress" max="100" value="0" hidden></progress>',
+        '<label class="upload-zone">Déposer ou sélectionner un PDF<input type="file" name="file" accept="application/pdf,.pdf" required></label><small>50 Mo maximum.</small><progress id="uploadProgress" max="100" value="0" hidden></progress>',
       "Téléverser le PDF",
     ),
     async (data) => {
       const file = data.get("file");
       if (!(file instanceof File) || !file.size || file.size > 50 * 1024 * 1024)
-        throw Error("Sélectionnez un PDF de 50 Mo maximum.");
+        throw Error("Sélectionnez un PDF de 50 Mo maximum.");
       const progress = $("#uploadProgress") as HTMLProgressElement;
       const buttons = dialog.querySelectorAll<HTMLButtonElement>("button");
       const preventClose = (event: Event) => event.preventDefault();

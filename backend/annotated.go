@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
@@ -74,6 +75,15 @@ func createAnnotatedPDF(ctx context.Context, original io.ReadSeeker, remarks, de
 		must(err)
 		return
 	}
+	paris, err := time.LoadLocation("Europe/Paris")
+	must(err)
+	formatDate := func(raw string) string {
+		date, err := time.Parse(time.RFC3339Nano, raw)
+		if err != nil {
+			return raw
+		}
+		return date.In(paris).Format("02/01/2006 à 15:04")
+	}
 	conf := pdfConfiguration()
 	conf.Cmd = model.ADDANNOTATIONS
 	pdf, err := api.ReadValidateAndOptimize(ctx, original, conf, nil)
@@ -96,9 +106,9 @@ func createAnnotatedPDF(ctx context.Context, original io.ReadSeeker, remarks, de
 		if page > 0 {
 			location = fmt.Sprintf("Page %d", page)
 		}
-		content := fmt.Sprintf("Remarque %d — %s — %s\n%s\n%s", num(c["number"]), location, str(c["author"]), str(c["created_at"]), str(c["body"]))
+		content := fmt.Sprintf("Remarque %d — %s — %s\n%s\n%s", num(c["number"]), location, str(c["author"]), formatDate(str(c["created_at"])), str(c["body"]))
 		if edited := str(c["edited_at"]); edited != "" {
-			content += "\nModifiée : " + edited
+			content += "\nModifiée : " + formatDate(edited)
 		}
 		conversation.WriteString(content + "\n\n")
 		if page == 0 {
@@ -119,7 +129,7 @@ func createAnnotatedPDF(ctx context.Context, original io.ReadSeeker, remarks, de
 		case "acknowledged":
 			label = "Réponse de " + str(d["author"])
 		}
-		fmt.Fprintf(&conversation, "%s — %s\n%s\n%s\n\n", label, str(d["author"]), str(d["created_at"]), str(d["note"]))
+		fmt.Fprintf(&conversation, "%s — %s\n%s\n%s\n\n", label, str(d["author"]), formatDate(str(d["created_at"])), str(d["note"]))
 	}
 	// Place the general discussion on the first page, away from the plan's pins.
 	col := color.NewSimpleColor(0x82917f)

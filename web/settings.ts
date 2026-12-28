@@ -47,9 +47,9 @@ function storagePanel(storage: StorageUsage | null) {
     (storage
       ? '<div class="storage-summary"><strong>' +
         format.format(storage.data_bytes / 1e6) +
-        ' Mo stockés</strong><span class="muted">' +
+        ' Mo stockés</strong><span class="muted">' +
         es(percent) +
-        " % de la capacité du volume</span></div>" +
+        " % de la capacité du volume</span></div>" +
         '<progress class="storage-progress" aria-label="Part du volume occupée par les données de Vali" max="1" value="' +
         fraction +
         '"></progress>'
@@ -165,7 +165,7 @@ function changeAdminPassword() {
           "",
           'required type="password" autocomplete="new-password" minlength="12" maxlength="256"',
         ) +
-        '<div class="warning">12 caractères minimum. Après la modification, toutes les sessions d’administration seront déconnectées. Les accès clients restent inchangés.</div>',
+        '<div class="warning">12 caractères minimum. Après la modification, toutes les sessions d’administration seront déconnectées. Les accès clients restent inchangés.</div>',
       "Modifier le mot de passe",
     ),
     async (f) => {
@@ -187,7 +187,7 @@ async function emailTemplatesModal() {
   modal(
     "Modèles d’e-mails",
     form(
-      "<p>Variables disponibles : {portail}, {organisation}, {projet}, {document}, {lien}. Le lien est obligatoire dans chaque message.</p>" +
+      "<p>Variables disponibles : {portail}, {organisation}, {projet}, {document}, {lien}. Le lien est obligatoire dans chaque message.</p>" +
         field(
           "document_subject",
           "Nouveau document — objet",
@@ -232,7 +232,7 @@ async function notifyModal(id: number) {
   modal(
     "Envoyer un e-mail au client",
     form(
-      "<p>Destinataire : <strong>" +
+      "<p>Destinataire : <strong>" +
         es(initial.email) +
         "</strong></p>" +
         (initial.smtp_configured
@@ -293,7 +293,7 @@ async function about() {
       aboutPanel(settings) +
       storagePanel(storage) +
       "</div>",
-    "<strong>À propos de</strong>",
+    "<strong>À propos</strong>",
     "about",
   );
   void checkVersion();
@@ -325,7 +325,7 @@ async function settings() {
       btn("admin-password", "Modifier le mot de passe administrateur", "lock") +
       '</section><section class="details"><div class="row">' +
       icon("mail") +
-      '<h2>E-mails</h2></div><div class="rule"></div><p>SMTP : ' +
+      '<h2>E-mails</h2></div><div class="rule"></div><p>SMTP : ' +
       (s.smtp_configured
         ? '<span class="pill approved">Configuré</span>'
         : '<span class="pill changes">Non configuré</span>') +
@@ -432,7 +432,7 @@ function changeIdentity() {
           studioName,
           'required maxlength="160"',
         ) +
-        '<div class="identity-current"><small>Logo actuel</small><img class="studio-logo" src="/logo" alt="Logo actuel"></div><label>Nouveau logo (PNG ou JPEG, 700 Ko maximum)<input type="file" name="logo" accept="image/png,image/jpeg"></label><label class="check"><input type="checkbox" name="reset">Rétablir le logo Vali</label>',
+        '<div class="identity-current"><small>Logo actuel</small><img class="studio-logo" src="/logo" alt="Logo actuel"></div><label>Nouveau logo (PNG ou JPEG, 700 Ko maximum)<input type="file" name="logo" accept="image/png,image/jpeg"></label><label class="check"><input type="checkbox" name="reset">Rétablir le logo Vali</label>',
     ),
     async (data) => {
       const file = data.get("logo");
@@ -442,7 +442,7 @@ function changeIdentity() {
       };
       if (data.has("reset")) payload.logo = "";
       else if (file instanceof File && file.size) {
-        if (file.size > 700 * 1024) throw Error("Logo limité à 700 Ko.");
+        if (file.size > 700 * 1024) throw Error("Logo limité à 700 Ko.");
         const bytes = new Uint8Array(await file.arrayBuffer());
         let binary = "";
         for (const byte of bytes) binary += String.fromCharCode(byte);

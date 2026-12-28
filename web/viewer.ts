@@ -172,7 +172,7 @@ async function openDoc(id: number, knownProject?: Project) {
         0,
         Math.min(100, Math.round((loaded / total) * 100)),
       );
-      progress.textContent = `Chargement du document… ${percent} %`;
+      progress.textContent = `Chargement du document… ${percent} %`;
     };
     const pdf = await loadingTask.promise;
     if (
@@ -315,7 +315,7 @@ function clampZoom(zoom: number) {
 }
 
 function showZoom(zoom: number) {
-  $("#zoomVal").textContent = Math.round(zoom * 100) + " %";
+  $("#zoomVal").textContent = Math.round(zoom * 100) + " %";
 }
 
 function bindZoomGestures(area: HTMLElement) {
@@ -470,7 +470,7 @@ function renderViewer() {
     btn("zoom-out", "", "minus", "icon", 'aria-label="Zoom arrière"') +
     '<small id="zoomVal" class="zoom-text">' +
     Math.round(state.zoom * 100) +
-    " %</small>" +
+    " %</small>" +
     btn("zoom-in", "", "plus", "icon", 'aria-label="Zoom avant"') +
     btn(
       "fit",
@@ -603,7 +603,7 @@ function cancelComposer() {
   if (
     mobile &&
     unsent() &&
-    !confirm("Annuler et abandonner le commentaire en cours ?")
+    !confirm("Annuler et abandonner le commentaire en cours ?")
   )
     return;
   clearComposer();
@@ -903,7 +903,7 @@ function renderComments() {
         (writable
           ? isAdmin()
             ? "Écrivez un commentaire ou cliquez sur un point du PDF pour ajouter un repère."
-            : "Cliquez sur le PDF pour ajouter une remarque."
+            : "Touchez ou cliquez sur le PDF pour ajouter une remarque."
           : d.locked
             ? "La relecture est verrouillée."
             : "Votre retour a été envoyé à " + es(studioName) + ".") +
@@ -954,7 +954,7 @@ function renderComments() {
         ) +
         "</div></div>"
       : writable && entries.length
-        ? '<div class="compose"><small>Cliquez sur le PDF pour ajouter une remarque.</small></div>'
+        ? '<div class="compose"><small>Touchez ou cliquez sur le PDF pour ajouter une remarque.</small></div>'
         : "") +
     decisionPanel(d, writable);
   const body = $("#commentBody");

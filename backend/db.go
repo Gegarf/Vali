@@ -176,7 +176,7 @@ func email(v any) string {
 func hashPassword(v any) string {
 	p, ok := v.(string)
 	if !ok || len(p) < 12 || len(p) > 256 {
-		bad("Le mot de passe doit comporter entre 12 et 256 caractères.")
+		bad("Le mot de passe doit comporter entre 12 et 256 caractères.")
 	}
 	saltHex := randomHex(16)
 	salt, err := hex.DecodeString(saltHex)

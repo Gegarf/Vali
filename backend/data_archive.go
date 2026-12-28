@@ -136,7 +136,7 @@ func extractDataArchive(path, temp string) (err error) {
 		}
 		total += h.Size
 		if _, present := entries[h.Name]; present {
-			return fmt.Errorf("entrée de archive dupliquée")
+			return fmt.Errorf("entrée d’archive dupliquée")
 		}
 		out, err := os.OpenFile(filepath.Join(temp, h.Name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		must(err)
@@ -311,7 +311,7 @@ func (a *App) importData(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if !reflect.DeepEqual(importedSchema, list(a.db, schemaQuery)) {
-			bad("Schéma SQLite incompatible.")
+			bad("Cette archive provient d’une version incompatible de Vali.")
 		}
 	}()
 	hash := str(one(db, "SELECT value FROM settings WHERE key='admin_hash'")["value"])

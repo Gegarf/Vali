@@ -181,7 +181,7 @@ const dateFormat = new Intl.DateTimeFormat("fr-FR", {
 
 function formatDate(value: string, formatter: Intl.DateTimeFormat) {
   const timestamp = Date.parse(value);
-  return Number.isNaN(timestamp) ? "Invalid Date" : formatter.format(timestamp);
+  return Number.isNaN(timestamp) ? "Date inconnue" : formatter.format(timestamp);
 }
 
 function date(s: string | undefined) {
@@ -320,7 +320,7 @@ async function copy(txt: string) {
     }
   }
   if (copied) toast("Copié dans le presse-papiers.");
-  else window.prompt("Copiez ce texte :", txt);
+  else window.prompt("Copiez ce texte :", txt);
 }
 
 const pendingExports = new Set<string>();
@@ -440,7 +440,7 @@ function shell(content: string, crumb = "", view = "dashboard") {
       ? [
           ["dashboard", "Projets", "grid"],
           ["settings", "Paramètres", "settings"],
-          ["about", "À propos de", "info"],
+          ["about", "À propos", "info"],
         ]
           .map(
             ([action, label, symbol]) =>

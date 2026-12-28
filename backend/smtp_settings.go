@@ -82,7 +82,7 @@ func (a *App) testSMTP(w http.ResponseWriter, r *http.Request) {
 		throttle(a.db, "smtp-test", 5)
 	}()
 	if err := sendSMTP(cfg, recipient, name+" — Test SMTP", "Message de test du portail "+name+"."); err != nil {
-		fail(502, "Échec SMTP : vérifiez les paramètres du serveur et les certificats.")
+		fail(502, "Échec SMTP : vérifiez les paramètres du serveur et les certificats.")
 	}
 	respond(w, 200, ok())
 }
