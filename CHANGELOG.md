@@ -1,6 +1,6 @@
 # Historique
 
-## Non publié
+## 1.0.7 — Lisibilité de la relecture
 
 - Textes français et typographie harmonisés, et dates des annotations PDF affichées à l’heure de Paris.
 - En-têtes de phase teintés pour mieux les distinguer des lignes de documents PDF.
