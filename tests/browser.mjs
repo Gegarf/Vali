@@ -1310,7 +1310,7 @@ try {
       exact: true,
     })
     .waitFor();
-  const responseLabel = "Retour de Organisation initiale";
+  const responseLabel = "Terminé";
   for (const page of [a, c]) {
     await checkReviewPill(
       page.locator("#viewerHead"),

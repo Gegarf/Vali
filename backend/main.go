@@ -24,8 +24,8 @@ import (
 	"time"
 )
 
-// Version is set by the release build (go build -ldflags '-X main.version=1.1.0').
-var version = "1.1.0"
+// Version is set by the release build (go build -ldflags '-X main.version=1.1.1').
+var version = "1.1.1"
 
 //go:embed all:dist/web
 var webFiles embed.FS

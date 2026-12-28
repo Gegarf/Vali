@@ -212,7 +212,7 @@ function pill(status: string) {
   let labels: Record<string, string> = {
     review: admin ? "Attente retour client" : "À valider",
     submitted: admin ? "Retour client" : "Validé par le client",
-    acknowledged: "Retour de " + studioName,
+    acknowledged: "Terminé",
     sent: "Envoyé",
     pending: "En attente",
     failed: "Échec",

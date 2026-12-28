@@ -1,5 +1,9 @@
 # Historique
 
+## 1.1.1 — Statut de fin de relecture
+
+- Le statut « Terminé » s’affiche côté studio et côté client après la validation du studio.
+
 ## 1.1.0 — Navigation par phase
 
 - Le studio et le client peuvent replier et rouvrir chaque phase depuis son en-tête. L’état des phases est conservé pendant la navigation et après une actualisation de la page dans le même onglet.
