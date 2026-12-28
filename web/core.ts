@@ -207,9 +207,10 @@ function initials(s: string) {
 }
 
 function pill(status: string) {
+  const adminSubmission = status === "submitted" && isAdmin();
   let labels: Record<string, string> = {
     review: "À valider",
-    submitted: isAdmin() ? "Retour client" : "Validé",
+    submitted: adminSubmission ? "Retour client" : "Validé",
     acknowledged: "Retour de " + studioName,
     locked: "Verrouillé",
     sent: "Envoyé",
@@ -220,6 +221,7 @@ function pill(status: string) {
   return (
     '<span class="pill ' +
     es(status) +
+    (adminSubmission ? " submitted-admin" : "") +
     '"><i class="dot"></i>' +
     es(labels[status] || status) +
     "</span>"

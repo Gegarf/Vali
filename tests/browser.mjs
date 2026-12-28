@@ -17,6 +17,24 @@ const browser = await chromium.launch({
   args: ["--no-sandbox"],
 });
 const narrowWidths = [320, 360, 560, 820];
+const reviewPillStyles = {
+  review: ["rgb(255, 243, 220)", "rgb(128, 87, 30)", "400"],
+  action: ["rgb(255, 227, 168)", "rgb(102, 64, 0)", "700"],
+  completed: ["rgb(232, 240, 227)", "rgb(63, 98, 54)", "400"],
+};
+
+async function checkReviewPill(scope, label, expectedStyle) {
+  const badge = scope
+    .locator(".pill")
+    .and(scope.getByText(label, { exact: true }));
+  await badge.waitFor();
+  await badge.locator(".dot").waitFor();
+  const style = await badge.evaluate((el) => {
+    const { backgroundColor, color, fontWeight } = getComputedStyle(el);
+    return [backgroundColor, color, fontWeight];
+  });
+  assert.deepEqual(style, expectedStyle, label);
+}
 
 async function checkNarrowLayout(page, width, name, selectors) {
   const overflow = await page.evaluate((selectors) => {
@@ -31,6 +49,44 @@ async function checkNarrowLayout(page, width, name, selectors) {
     await page.screenshot({
       path: `${process.env.TEST_ARTIFACTS}/${name}-${width}.png`,
     });
+}
+
+async function checkDocumentLock(page, documentID) {
+  const viewport = page.viewportSize();
+  const row = page.locator(`.doc-row[data-id="${documentID}"]`);
+  const status = row.locator(".doc-status");
+  const decision = status.locator(".pill:not(.locked)");
+  const badge = status.locator(".pill.locked");
+  const icon = status.locator(".doc-lock");
+
+  await page.setViewportSize({ width: 561, height: viewport.height });
+  await badge.waitFor();
+  assert.equal(await badge.textContent(), "Verrouillé");
+  assert.ok(!(await icon.isVisible()));
+  await decision.waitFor();
+  const decisionLabel = await decision.textContent();
+
+  await page.setViewportSize({ width: 560, height: viewport.height });
+  await icon.waitFor();
+  assert.equal(await icon.getAttribute("title"), "Verrouillé");
+  assert.ok(!(await badge.isVisible()));
+  const svg = icon.locator("svg");
+  const glyph = await svg.boundingBox();
+  assert.equal(glyph.width, 16);
+  assert.equal(glyph.height, 16);
+  assert.equal(
+    await svg.evaluate((el) => getComputedStyle(el).stroke),
+    "rgb(85, 85, 85)",
+  );
+  await decision.waitFor();
+  assert.equal(await decision.textContent(), decisionLabel);
+  const badgeBox = await decision.boundingBox();
+  assert.ok(
+    Math.abs(glyph.y + glyph.height / 2 - (badgeBox.y + badgeBox.height / 2)) <
+      1,
+  );
+  await page.getByRole("button", { name: /Verrouillé/ }).and(row).waitFor();
+  await page.setViewportSize(viewport);
 }
 
 async function waitForFittedPDF(page) {
@@ -438,7 +494,7 @@ try {
   assert.match(await a.title(), /^Projet navigateur — /);
   await a.setViewportSize({ width: 390, height: 700 });
   const detailA = a.locator(".doc-row").filter({ hasText: "Détail A" });
-  await detailA.getByText("À valider", { exact: true }).waitFor();
+  await checkReviewPill(detailA, "À valider", reviewPillStyles.review);
   await detailA.click();
   await a.locator("canvas.page-canvas").waitFor();
   const documentURL = a.url();
@@ -1081,6 +1137,16 @@ try {
   await c
     .getByText("Avis global lors de la validation.", { exact: true })
     .waitFor();
+  await checkReviewPill(
+    c.locator("#viewerHead"),
+    "Validé",
+    reviewPillStyles.completed,
+  );
+  await checkReviewPill(
+    c.locator(".conversation-decision"),
+    "Validé",
+    reviewPillStyles.completed,
+  );
   await a
     .getByRole("button", { name: "1 retour client", exact: true })
     .waitFor();
@@ -1090,6 +1156,16 @@ try {
   await a
     .getByText("Avis global lors de la validation.", { exact: true })
     .waitFor();
+  await checkReviewPill(
+    a.locator("#viewerHead"),
+    "Retour client",
+    reviewPillStyles.action,
+  );
+  await checkReviewPill(
+    a.locator(".conversation-decision"),
+    "Retour client",
+    reviewPillStyles.action,
+  );
   const annotated = await checkExport(
     c,
     "PDF annoté",
@@ -1114,6 +1190,14 @@ try {
   await a.goto(BASE);
   await a.locator('.proj[data-id="' + p.id + '"]').click();
   const target = a.locator(".doc-row").filter({ hasText: "Plans à réviser" });
+  await checkReviewPill(target, "Retour client", reviewPillStyles.action);
+  const [submittedPreview] = await Promise.all([
+    a.waitForEvent("popup"),
+    a.getByRole("link", { name: "Aperçu client", exact: true }).click(),
+  ]);
+  const previewRow = submittedPreview.locator(`.doc-row[data-id="${d.id}"]`);
+  await checkReviewPill(previewRow, "Validé", reviewPillStyles.completed);
+  await submittedPreview.close();
   await target.click();
   await a.locator("canvas.page-canvas").waitFor();
   await a
@@ -1165,11 +1249,33 @@ try {
       exact: true,
     })
     .waitFor();
+  const responseLabel = "Retour de Organisation initiale";
+  await checkReviewPill(
+    a.locator(".conversation-decision"),
+    responseLabel,
+    reviewPillStyles.completed,
+  );
+  await checkReviewPill(
+    c.locator("#viewerHead"),
+    responseLabel,
+    reviewPillStyles.completed,
+  );
   if (await c.locator("#commentBody").count())
     throw Error("Le client peut encore commenter après verrouillage");
   if (await c.getByRole("button", { name: "Valider la relecture" }).count())
     throw Error("Le client peut valider après verrouillage");
   await a.getByRole("button", { name: "Retour au projet" }).click();
+  await checkDocumentLock(a, d.id);
+  const lockedClient = await c.context().newPage();
+  await lockedClient.goto(BASE + "/projet");
+  await checkDocumentLock(lockedClient, d.id);
+  await lockedClient.close();
+  const [lockedPreview] = await Promise.all([
+    a.waitForEvent("popup"),
+    a.getByRole("link", { name: "Aperçu client", exact: true }).click(),
+  ]);
+  await checkDocumentLock(lockedPreview, d.id);
+  await lockedPreview.close();
   await target.getByRole("button", { name: "Modifier le document" }).click();
   if (
     await a.locator("dialog input[type=checkbox], dialog [role=switch]").count()

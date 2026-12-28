@@ -1,9 +1,11 @@
 # Historique
 
-## À venir
+## Non publié
 
 - Textes français et typographie harmonisés, et dates des annotations PDF affichées à l’heure de Paris.
 - En-têtes de phase teintés pour mieux les distinguer des lignes de documents PDF.
+- Sur mobile, un cadenas remplace la pastille « Verrouillé » dans les lignes PDF, avec un libellé accessible.
+- Les statuts de relecture distinguent les actions attendues en ocre des validations et des réponses du studio en vert.
 
 ## 1.0.6 — Discussion mobile et correctifs
 

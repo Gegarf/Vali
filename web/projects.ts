@@ -409,7 +409,12 @@ function phaseHTML(f: Phase) {
               "</div>" +
               '<div class="doc-status">' +
               pill(d.status) +
-              (d.locked ? pill("locked") : "") +
+              (d.locked
+                ? pill("locked") +
+                  '<span class="doc-lock" title="Verrouillé">' +
+                  icon("lock") +
+                  '<span class="doc-lock-label">Verrouillé</span></span>'
+                : "") +
               "</div>" +
               (isAdmin() && state.project!.access_enabled
                 ? btn(
