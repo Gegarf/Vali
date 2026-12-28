@@ -1,5 +1,10 @@
 # Historique
 
+## 1.1.0 — Navigation par phase
+
+- Le studio et le client peuvent replier et rouvrir chaque phase depuis son en-tête. L’état des phases est conservé pendant la navigation et après une actualisation de la page dans le même onglet.
+- Les statuts et les boutons de relecture sont adaptés au rôle de chacun. La pastille de verrouillage des documents est retirée et l’action de révocation devient « Couper l’accès ».
+
 ## 1.0.7 — Lisibilité de la relecture
 
 - Textes français et typographie harmonisés, et dates des annotations PDF affichées à l’heure de Paris.

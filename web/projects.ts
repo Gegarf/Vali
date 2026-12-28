@@ -35,6 +35,21 @@ import { closePDF, openDoc } from "./viewer";
 let reviewAlerts: ReviewAlert[] = [];
 
 let reviewPoll = false;
+const collapsedPhasesKey = "vali-collapsed-phases";
+const collapsedPhases = new Set<number>();
+try {
+  const saved: unknown = JSON.parse(
+    sessionStorage.getItem(collapsedPhasesKey) ?? "[]",
+  );
+  if (Array.isArray(saved)) {
+    for (const id of saved) {
+      if (typeof id === "number" && Number.isSafeInteger(id))
+        collapsedPhases.add(id);
+    }
+  }
+} catch {
+  // The phase controls still work in memory if browser storage is unavailable.
+}
 
 async function refreshReviewAlerts() {
   const notice = $("#reviewAlerts");
@@ -297,7 +312,7 @@ function renderProject() {
             '">' +
             icon("eye") +
             " Aperçu client</a>" +
-            btn("revoke-access", "Verrouiller l’accès", "lock")
+            btn("revoke-access", "Couper l’accès", "lock")
           : "") +
         btn("project-edit", "Paramètres", "settings")
       : "") +
@@ -331,6 +346,27 @@ function renderProject() {
       "</strong>",
     "project",
   );
+  for (const { id } of phases) {
+    const toggle = $("#phase-toggle-" + id);
+    const documents = $("#phase-documents-" + id);
+    const header = toggle.closest<HTMLElement>(".phase-head")!;
+    header.onclick = (event) => {
+      if ((event.target as Element).closest("[data-action]")) return;
+      const collapsed = !documents.hidden;
+      documents.hidden = collapsed;
+      toggle.setAttribute("aria-expanded", String(!collapsed));
+      if (collapsed) collapsedPhases.add(id);
+      else collapsedPhases.delete(id);
+      try {
+        sessionStorage.setItem(
+          collapsedPhasesKey,
+          JSON.stringify([...collapsedPhases]),
+        );
+      } catch {
+        // Keep the new state in memory.
+      }
+    };
+  }
   if (admin) {
     for (const phase of document.querySelectorAll<HTMLElement>(
       ".phase[data-phase-id]",
@@ -355,17 +391,33 @@ function renderProject() {
 }
 
 function phaseHTML(f: Phase) {
+  const collapsed = collapsedPhases.has(f.id);
+  const awaitingClient = f.documents.filter((doc) => !doc.locked).length;
   return (
     '<section class="phase" data-phase-id="' +
     f.id +
-    '"><div class="phase-head"><div class="phase-num">' +
+    '"><div class="phase-head"><div class="phase-summary"><div class="phase-num">' +
     String(f.position).padStart(2, "0") +
-    '</div><div class="phase-title"><h3>' +
+    '</div><div class="phase-title"><h3 id="phase-name-' +
+    f.id +
+    '">' +
     es(f.name) +
-    " " +
     "</h3><small>" +
     count(f.documents.length, "document") +
-    "</small></div>" +
+    (awaitingClient
+      ? " · <strong>" + awaitingClient + " à valider</strong>"
+      : "") +
+    '</small></div><button type="button" class="phase-toggle" id="phase-toggle-' +
+    f.id +
+    '" aria-labelledby="phase-name-' +
+    f.id +
+    '" aria-controls="phase-documents-' +
+    f.id +
+    '" aria-expanded="' +
+    !collapsed +
+    '">' +
+    icon("chevron") +
+    "</button></div>" +
     (isAdmin()
       ? btn(
           "upload",
@@ -384,7 +436,11 @@ function phaseHTML(f: Phase) {
             '" title="Paramètres de phase" aria-label="Modifier la phase"',
         )
       : "") +
-    "</div>" +
+    '</div><div id="phase-documents-' +
+    f.id +
+    '"' +
+    (collapsed ? " hidden" : "") +
+    ">" +
     (f.documents.length
       ? '<div class="doc-list">' +
         f.documents
@@ -409,12 +465,6 @@ function phaseHTML(f: Phase) {
               "</div>" +
               '<div class="doc-status">' +
               pill(d.status) +
-              (d.locked
-                ? pill("locked") +
-                  '<span class="doc-lock" title="Verrouillé">' +
-                  icon("lock") +
-                  '<span class="doc-lock-label">Verrouillé</span></span>'
-                : "") +
               "</div>" +
               (isAdmin() && state.project!.access_enabled
                 ? btn(
@@ -448,7 +498,7 @@ function phaseHTML(f: Phase) {
           .join("") +
         "</div>"
       : '<div style="padding:14px 18px;color:var(--muted);font-size:12px">Aucun document partagé.</div>') +
-    "</section>"
+    "</div></section>"
   );
 }
 
@@ -519,7 +569,7 @@ function manageClientAccess(regenerate: boolean) {
   const p = state.project!;
   const title = regenerate
     ? "Régénérer le lien de partage"
-    : "Verrouiller l’accès client";
+    : "Couper l’accès client";
   modal(
     title,
     form(
@@ -534,7 +584,7 @@ function manageClientAccess(regenerate: boolean) {
           ? "Un nouveau lien privé sera créé. Vous pourrez le transmettre au client."
           : "Le client perdra l’accès à son projet. Pour le rétablir, créez un nouveau lien de partage.") +
         "</p></div>",
-      regenerate ? "Régénérer le lien" : "Verrouiller l’accès",
+      regenerate ? "Régénérer le lien" : "Couper l’accès",
     ),
     async () => {
       const result = await api<{ link: string }>(

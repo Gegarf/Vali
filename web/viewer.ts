@@ -250,7 +250,6 @@ function viewerHead() {
     '</h3></div><div class="row">' +
     pill(d.decisions[0]?.status || "review") +
     (previewing() ? '<span class="pill">Aperçu client</span>' : "") +
-    (d.locked ? pill("locked") : "") +
     "</div>"
   );
 }
@@ -1051,11 +1050,7 @@ function decisionPanel(d: Doc, writable: boolean) {
       '<div class="row">' +
       btn(
         "finish-review",
-        isAdmin()
-          ? last?.status === "submitted"
-            ? "Valider le retour client"
-            : "Valider et verrouiller"
-          : "Valider la relecture",
+        isAdmin() ? "Terminer" : "Valider",
         "check",
         "primary",
       ) +
@@ -1079,11 +1074,7 @@ function decisionModal() {
   const admin = isAdmin();
   const submitted = d.decisions[0]?.status === "submitted";
   modal(
-    admin
-      ? submitted
-        ? "Valider le retour client"
-        : "Valider et verrouiller"
-      : "Valider le document",
+    admin ? "Terminer la relecture" : "Valider le document",
     form(
       admin
         ? "<p><strong>" +

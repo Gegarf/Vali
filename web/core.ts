@@ -207,12 +207,12 @@ function initials(s: string) {
 }
 
 function pill(status: string) {
-  const adminSubmission = status === "submitted" && isAdmin();
+  const admin = isAdmin();
+  const adminSubmission = status === "submitted" && admin;
   let labels: Record<string, string> = {
-    review: "À valider",
-    submitted: adminSubmission ? "Retour client" : "Validé",
+    review: admin ? "Attente retour client" : "À valider",
+    submitted: admin ? "Retour client" : "Validé par le client",
     acknowledged: "Retour de " + studioName,
-    locked: "Verrouillé",
     sent: "Envoyé",
     pending: "En attente",
     failed: "Échec",

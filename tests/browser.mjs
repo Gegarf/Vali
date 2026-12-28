@@ -51,41 +51,15 @@ async function checkNarrowLayout(page, width, name, selectors) {
     });
 }
 
-async function checkDocumentLock(page, documentID) {
+async function checkCompletedDocument(page, documentID, label) {
   const viewport = page.viewportSize();
-  const row = page.locator(`.doc-row[data-id="${documentID}"]`);
-  const status = row.locator(".doc-status");
-  const decision = status.locator(".pill:not(.locked)");
-  const badge = status.locator(".pill.locked");
-  const icon = status.locator(".doc-lock");
-
-  await page.setViewportSize({ width: 561, height: viewport.height });
-  await badge.waitFor();
-  assert.equal(await badge.textContent(), "Verrouillé");
-  assert.ok(!(await icon.isVisible()));
-  await decision.waitFor();
-  const decisionLabel = await decision.textContent();
-
-  await page.setViewportSize({ width: 560, height: viewport.height });
-  await icon.waitFor();
-  assert.equal(await icon.getAttribute("title"), "Verrouillé");
-  assert.ok(!(await badge.isVisible()));
-  const svg = icon.locator("svg");
-  const glyph = await svg.boundingBox();
-  assert.equal(glyph.width, 16);
-  assert.equal(glyph.height, 16);
-  assert.equal(
-    await svg.evaluate((el) => getComputedStyle(el).stroke),
-    "rgb(85, 85, 85)",
-  );
-  await decision.waitFor();
-  assert.equal(await decision.textContent(), decisionLabel);
-  const badgeBox = await decision.boundingBox();
-  assert.ok(
-    Math.abs(glyph.y + glyph.height / 2 - (badgeBox.y + badgeBox.height / 2)) <
-      1,
-  );
-  await page.getByRole("button", { name: /Verrouillé/ }).and(row).waitFor();
+  const status = page.locator(`.doc-row[data-id="${documentID}"] .doc-status`);
+  for (const width of [561, 560]) {
+    await page.setViewportSize({ width, height: viewport.height });
+    await checkReviewPill(status, label, reviewPillStyles.completed);
+    assert.equal(await status.locator(".pill").count(), 1);
+    assert.equal(await status.locator(".doc-lock").count(), 0);
+  }
   await page.setViewportSize(viewport);
 }
 
@@ -419,10 +393,10 @@ try {
     throw Error("Lien régénéré incorrect");
   await a.getByRole("button", { name: "Fermer", exact: true }).click();
   await a
-    .getByRole("button", { name: "Verrouiller l’accès", exact: true })
+    .getByRole("button", { name: "Couper l’accès", exact: true })
     .click();
   await a
-    .getByRole("heading", { name: "Verrouiller l’accès client" })
+    .getByRole("heading", { name: "Couper l’accès client" })
     .waitFor();
   await a
     .locator("dialog")
@@ -430,11 +404,11 @@ try {
     .click();
   await a.getByText("Accès client actif", { exact: true }).waitFor();
   await a
-    .getByRole("button", { name: "Verrouiller l’accès", exact: true })
+    .getByRole("button", { name: "Couper l’accès", exact: true })
     .click();
   await a
     .locator("dialog")
-    .getByRole("button", { name: "Verrouiller l’accès", exact: true })
+    .getByRole("button", { name: "Couper l’accès", exact: true })
     .click();
   await a.getByText("Accès client verrouillé", { exact: true }).waitFor();
   await a
@@ -461,7 +435,7 @@ try {
   await a.locator("canvas.page-canvas").waitFor();
   await a
     .locator(".decision-box")
-    .getByRole("button", { name: "Valider et verrouiller", exact: true })
+    .getByRole("button", { name: "Terminer", exact: true })
     .click();
   await a
     .getByRole("button", { name: "Envoyer et verrouiller", exact: true })
@@ -494,7 +468,50 @@ try {
   assert.match(await a.title(), /^Projet navigateur — /);
   await a.setViewportSize({ width: 390, height: 700 });
   const detailA = a.locator(".doc-row").filter({ hasText: "Détail A" });
-  await checkReviewPill(detailA, "À valider", reviewPillStyles.review);
+  const phaseToggle = reception.getByRole("button", {
+    name: "Réception",
+    exact: true,
+  });
+  await reception
+    .getByRole("heading", { name: "Réception", exact: true })
+    .click();
+  await detailA.waitFor({ state: "hidden" });
+  assert.equal(await phaseToggle.getAttribute("aria-expanded"), "false");
+  await reception
+    .getByText("3 documents · 2 à valider", { exact: true })
+    .waitFor();
+  assert.equal(
+    await a
+      .getByRole("button", { name: "Esquisse", exact: true })
+      .getAttribute("aria-expanded"),
+    "true",
+  );
+  await reception.getByRole("button", { name: "Ajouter un PDF" }).waitFor();
+  await reception.getByRole("button", { name: "Modifier la phase" }).click();
+  await a
+    .locator("dialog")
+    .getByRole("button", { name: "Enregistrer", exact: true })
+    .click();
+  await a.getByText("Phase enregistrée.", { exact: true }).waitFor();
+  assert.equal(await phaseToggle.getAttribute("aria-expanded"), "false");
+  await a.reload();
+  await phaseToggle.waitFor();
+  assert.equal(await phaseToggle.getAttribute("aria-expanded"), "false");
+  await detailA.waitFor({ state: "hidden" });
+  await reception.locator(".phase-head").click({ position: { x: 3, y: 3 } });
+  await detailA.waitFor();
+  await phaseToggle.press("Enter");
+  await detailA.waitFor({ state: "hidden" });
+  await phaseToggle.press("Enter");
+  await detailA.waitFor();
+  await a.reload();
+  await detailA.waitFor();
+  assert.equal(await phaseToggle.getAttribute("aria-expanded"), "true");
+  await checkReviewPill(
+    detailA,
+    "Attente retour client",
+    reviewPillStyles.review,
+  );
   await detailA.click();
   await a.locator("canvas.page-canvas").waitFor();
   const documentURL = a.url();
@@ -505,7 +522,7 @@ try {
   assert.equal(a.url(), documentURL);
   const commenter = a.getByRole("button", { name: "Commenter", exact: true });
   const draft = a.locator("#commentBody");
-  const validate = a.getByRole("button", { name: "Valider et verrouiller" });
+  const validate = a.getByRole("button", { name: "Terminer", exact: true });
   const annotatedPDF = a.getByRole("link", { name: "PDF annoté" });
   await draft.waitFor({ state: "hidden" });
   const [toggleBox, validateBox, pdfBox, listBox] = await Promise.all(
@@ -617,13 +634,31 @@ try {
   )
     throw Error("Phase vide visible");
   await preview.setViewportSize({ width: 390, height: 700 });
-  await preview.locator(".doc-row").filter({ hasText: "Détail A" }).click();
+  const previewDetail = preview.locator(".doc-row").filter({ hasText: "Détail A" });
+  const previewPhase = preview.getByRole("button", {
+    name: "Réception",
+    exact: true,
+  });
+  await preview.locator(".phase-num").click();
+  await previewDetail.waitFor({ state: "hidden" });
+  assert.equal(await previewPhase.getAttribute("aria-expanded"), "false");
+  await preview.reload();
+  await previewPhase.waitFor();
+  assert.equal(await previewPhase.getAttribute("aria-expanded"), "false");
+  await previewDetail.waitFor({ state: "hidden" });
+  await previewPhase.click();
+  await checkReviewPill(
+    previewDetail,
+    "À valider",
+    reviewPillStyles.review,
+  );
+  await previewDetail.click();
   await preview.locator("canvas.page-canvas").waitFor();
   if (
     (await preview.locator("#commentBody").count()) ||
     (await preview.locator(".compact-review").count()) ||
     (await preview
-      .getByRole("button", { name: "Valider la relecture" })
+      .getByRole("button", { name: "Valider", exact: true })
       .count())
   )
     throw Error("L’aperçu permet de modifier la relecture");
@@ -712,7 +747,7 @@ try {
   await sentButton.waitFor();
   await a
     .locator('.doc-row[data-id="' + d.id + '"]')
-    .getByText("À valider", { exact: true })
+    .getByText("Attente retour client", { exact: true })
     .waitFor();
   console.log("Dépôt individuel, aperçu et aperçu d’e-mail : OK");
   const ctx = await browser.newContext({
@@ -744,6 +779,7 @@ try {
   await c
     .getByRole("heading", { name: "Documents partagés", exact: true })
     .waitFor();
+  await c.getByText("2 documents · 1 à valider", { exact: true }).waitFor();
   if (new URL(c.url()).search)
     throw Error("Le retour à l’accueil conserve l’adresse du document");
   await c.locator('.doc-row[data-id="' + d.id + '"]').click();
@@ -1005,7 +1041,7 @@ try {
     path: (process.env.TEST_ARTIFACTS || "/tmp") + "/vali-viewer.png",
   });
   await c
-    .getByRole("button", { name: "Valider la relecture", exact: true })
+    .getByRole("button", { name: "Valider", exact: true })
     .click();
   await c.locator("dialog textarea[name=note]").fill("Brouillon de validation");
   await c.getByRole("button", { name: "Annuler", exact: true }).click();
@@ -1127,7 +1163,7 @@ try {
   await c.locator("#commentBody").fill("Avis corrigé");
   await c.getByRole("button", { name: "Enregistrer" }).click();
   await c.getByText("Avis corrigé", { exact: true }).waitFor();
-  await c.getByRole("button", { name: "Valider la relecture" }).click();
+  await c.getByRole("button", { name: "Valider", exact: true }).click();
   const clientNote = c.locator("dialog textarea[name=note]");
   assert.equal(await clientNote.getAttribute("maxlength"), "4000");
   if ((await clientNote.inputValue()) !== "")
@@ -1139,18 +1175,30 @@ try {
     .waitFor();
   await checkReviewPill(
     c.locator("#viewerHead"),
-    "Validé",
+    "Validé par le client",
     reviewPillStyles.completed,
   );
   await checkReviewPill(
     c.locator(".conversation-decision"),
-    "Validé",
+    "Validé par le client",
     reviewPillStyles.completed,
   );
-  await a
-    .getByRole("button", { name: "1 retour client", exact: true })
-    .waitFor();
-  await a.getByRole("button", { name: "1 retour client", exact: true }).click();
+  const reviewAlert = a.getByRole("button", {
+    name: "1 retour client",
+    exact: true,
+  });
+  await reviewAlert.waitFor();
+  const adminViewport = a.viewportSize();
+  for (const width of [1440, 1024]) {
+    await a.setViewportSize({ width, height: adminViewport.height });
+    const alertBox = await reviewAlert.boundingBox();
+    const sidebarBox = await a.locator(".sidebar").boundingBox();
+    const alertCenter = alertBox.x + alertBox.width / 2;
+    const sidebarCenter = sidebarBox.x + sidebarBox.width / 2;
+    assert.ok(Math.abs(alertCenter - sidebarCenter) < 1);
+  }
+  await a.setViewportSize(adminViewport);
+  await reviewAlert.click();
   await a.getByRole("button", { name: "Ouvrir la relecture" }).click();
   await a.getByText("Avis corrigé", { exact: true }).waitFor();
   await a
@@ -1180,7 +1228,7 @@ try {
   )
     throw Error("Téléchargement du PDF annoté incorrect");
   await c.reload();
-  if (await c.getByRole("button", { name: "Valider la relecture" }).count())
+  if (await c.getByRole("button", { name: "Valider", exact: true }).count())
     throw Error("Le client peut valider une deuxième fois");
   if (await c.locator("#commentBody").count())
     throw Error("Le client peut commenter après validation");
@@ -1191,12 +1239,25 @@ try {
   await a.locator('.proj[data-id="' + p.id + '"]').click();
   const target = a.locator(".doc-row").filter({ hasText: "Plans à réviser" });
   await checkReviewPill(target, "Retour client", reviewPillStyles.action);
+  const submittedPhase = a.locator(".phase").filter({ has: target });
+  await submittedPhase
+    .getByText("2 documents", { exact: true })
+    .waitFor();
   const [submittedPreview] = await Promise.all([
     a.waitForEvent("popup"),
     a.getByRole("link", { name: "Aperçu client", exact: true }).click(),
   ]);
   const previewRow = submittedPreview.locator(`.doc-row[data-id="${d.id}"]`);
-  await checkReviewPill(previewRow, "Validé", reviewPillStyles.completed);
+  await checkReviewPill(
+    previewRow,
+    "Validé par le client",
+    reviewPillStyles.completed,
+  );
+  await submittedPreview
+    .locator(".phase")
+    .filter({ has: previewRow })
+    .getByText("2 documents", { exact: true })
+    .waitFor();
   await submittedPreview.close();
   await target.click();
   await a.locator("canvas.page-canvas").waitFor();
@@ -1229,7 +1290,7 @@ try {
   await a.locator(".doc-row").filter({ hasText: "Plans à réviser" }).click();
   await a
     .locator(".decision-box")
-    .getByRole("button", { name: "Valider le retour client" })
+    .getByRole("button", { name: "Terminer", exact: true })
     .click();
   await a
     .locator("dialog textarea[name=note]")
@@ -1238,7 +1299,7 @@ try {
   await a.getByText("Retour client validé.", { exact: true }).waitFor();
   if (
     await a
-      .getByRole("button", { name: "Valider le retour client", exact: true })
+      .getByRole("button", { name: "Terminer", exact: true })
       .count()
   )
     throw Error("Le retour client peut être validé deux fois");
@@ -1250,31 +1311,34 @@ try {
     })
     .waitFor();
   const responseLabel = "Retour de Organisation initiale";
+  for (const page of [a, c]) {
+    await checkReviewPill(
+      page.locator("#viewerHead"),
+      responseLabel,
+      reviewPillStyles.completed,
+    );
+    assert.equal(await page.locator("#viewerHead .pill").count(), 1);
+  }
   await checkReviewPill(
     a.locator(".conversation-decision"),
     responseLabel,
     reviewPillStyles.completed,
   );
-  await checkReviewPill(
-    c.locator("#viewerHead"),
-    responseLabel,
-    reviewPillStyles.completed,
-  );
   if (await c.locator("#commentBody").count())
     throw Error("Le client peut encore commenter après verrouillage");
-  if (await c.getByRole("button", { name: "Valider la relecture" }).count())
+  if (await c.getByRole("button", { name: "Valider", exact: true }).count())
     throw Error("Le client peut valider après verrouillage");
   await a.getByRole("button", { name: "Retour au projet" }).click();
-  await checkDocumentLock(a, d.id);
+  await checkCompletedDocument(a, d.id, responseLabel);
   const lockedClient = await c.context().newPage();
   await lockedClient.goto(BASE + "/projet");
-  await checkDocumentLock(lockedClient, d.id);
+  await checkCompletedDocument(lockedClient, d.id, responseLabel);
   await lockedClient.close();
   const [lockedPreview] = await Promise.all([
     a.waitForEvent("popup"),
     a.getByRole("link", { name: "Aperçu client", exact: true }).click(),
   ]);
-  await checkDocumentLock(lockedPreview, d.id);
+  await checkCompletedDocument(lockedPreview, d.id, responseLabel);
   await lockedPreview.close();
   await target.getByRole("button", { name: "Modifier le document" }).click();
   if (

@@ -4,12 +4,13 @@
 
 **Portail privé de relecture et de validation PDF**
 
-[![Dernière version publiée](https://img.shields.io/github/v/release/Gegarf/Vali?style=flat-square&color=a1732c&logo=github&label=version)](https://github.com/Gegarf/Vali/releases/latest)
-[![État de l’intégration continue sur main](https://img.shields.io/github/actions/workflow/status/Gegarf/Vali/ci.yml?branch=main&style=flat-square&logo=githubactions&label=CI&labelColor=a1732c)](https://github.com/Gegarf/Vali/actions/workflows/ci.yml?query=branch%3Amain)
-[![Image Docker ghcr.io/gegarf/vali](https://img.shields.io/badge/Docker-ghcr.io%2Fgegarf%2Fvali-a1732c?style=flat-square&logo=docker)](https://github.com/Gegarf/Vali/pkgs/container/vali)
-![Plateformes prises en charge : Linux amd64 et arm64](https://img.shields.io/badge/Linux-amd64%20%7C%20arm64-a1732c?style=flat-square&logo=linux)
-![Version de Go déclarée dans go.mod](https://img.shields.io/github/go-mod/go-version/Gegarf/Vali?style=flat-square&color=a1732c&logo=go)
-![Langage de l’interface : TypeScript](https://img.shields.io/badge/Langage-TypeScript-a1732c?style=flat-square&logo=typescript)
+[![Dernière version publiée][badge-version]](https://github.com/Gegarf/Vali/releases/latest)
+[![État de l’intégration continue sur main][badge-ci]](https://github.com/Gegarf/Vali/actions/workflows/ci.yml?query=branch%3Amain)
+[![Image Docker ghcr.io/gegarf/vali][badge-docker]](https://github.com/Gegarf/Vali/pkgs/container/vali)
+
+![Plateformes prises en charge : Linux amd64 et arm64][badge-linux]
+![Version de Go déclarée dans go.mod][badge-go]
+![Langage de l’interface : TypeScript][badge-typescript]
 
 [Installation](#installation) · [Utilisation et maintenance](#utilisation-et-maintenance) · [Changelog](CHANGELOG.md)
 
@@ -51,3 +52,10 @@ Variables facultatives dans `.env` :
 Le volume Docker `data` conserve les données. Pour mettre à jour, sélectionnez au besoin un nouveau `IMAGE_TAG`, puis exécutez `docker compose pull` et `docker compose up -d --wait`. Vali accepte les bases et archives compatibles à partir de la version 1.0.0.
 
 [Changelog](CHANGELOG.md) · [Licences des dépendances](THIRD_PARTY_LICENSES/README.md)
+
+[badge-version]: https://img.shields.io/github/v/release/Gegarf/Vali?style=flat&color=e4cfb7&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2IiBmaWxsPSJub25lIiBzdHJva2U9IiM3MDQ3MWYiIHN0cm9rZS13aWR0aD0iMS40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yLjUgMi41aDUuMmw1LjggNS44LTUuMiA1LjItNS44LTUuOHoiLz48Y2lyY2xlIGN4PSI1LjUiIGN5PSI1LjUiIHI9Ii42NSIgZmlsbD0iIzcwNDcxZiIvPjwvc3ZnPg%3D%3D&label=version&labelColor=f4ebe1&logoWidth=16
+[badge-ci]: https://img.shields.io/github/actions/workflow/status/Gegarf/Vali/ci.yml?branch=main&style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2IiBmaWxsPSJub25lIiBzdHJva2U9IiM3MDQ3MWYiIHN0cm9rZS13aWR0aD0iMS40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik00IDUuNXY1bTgtNXYxYTMgMyAwIDAgMS0zIDNINCIvPjxjaXJjbGUgY3g9IjQiIGN5PSI0IiByPSIxLjUiLz48Y2lyY2xlIGN4PSI0IiBjeT0iMTIiIHI9IjEuNSIvPjxjaXJjbGUgY3g9IjEyIiBjeT0iNCIgcj0iMS41Ii8%2BPC9zdmc%2B&label=CI&labelColor=f4ebe1&logoWidth=16
+[badge-docker]: https://img.shields.io/badge/Docker-ghcr.io%2Fgegarf%2Fvali-e4cfb7?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2IiBmaWxsPSJub25lIiBzdHJva2U9IiM3MDQ3MWYiIHN0cm9rZS13aWR0aD0iMS40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxyZWN0IHg9IjEuNSIgeT0iNCIgd2lkdGg9IjEzIiBoZWlnaHQ9IjgiIHJ4PSIxIi8%2BPHBhdGggZD0iTTUgNnY0bTMtNHY0bTMtNHY0Ii8%2BPC9zdmc%2B&labelColor=f4ebe1&logoWidth=16
+[badge-linux]: https://img.shields.io/badge/Linux-amd64%20%7C%20arm64-e4cfb7?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2IiBmaWxsPSJub25lIiBzdHJva2U9IiM3MDQ3MWYiIHN0cm9rZS13aWR0aD0iMS40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxyZWN0IHg9IjQiIHk9IjQiIHdpZHRoPSI4IiBoZWlnaHQ9IjgiIHJ4PSIxIi8%2BPHBhdGggZD0iTTYgMS41djIuNW00LTIuNVY0bS00IDh2Mi41bTQtMi41djIuNU0xLjUgNkg0bS0yLjUgNEg0bTgtNGgyLjVNMTIgMTBoMi41Ii8%2BPHJlY3QgeD0iNi41IiB5PSI2LjUiIHdpZHRoPSIzIiBoZWlnaHQ9IjMiIHJ4PSIuNCIvPjwvc3ZnPg%3D%3D&labelColor=f4ebe1&logoWidth=16
+[badge-go]: https://img.shields.io/github/go-mod/go-version/Gegarf/Vali?style=flat&color=e4cfb7&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2IiBmaWxsPSJub25lIiBzdHJva2U9IiM3MDQ3MWYiIHN0cm9rZS13aWR0aD0iMS40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxyZWN0IHg9IjEuNSIgeT0iMyIgd2lkdGg9IjEzIiBoZWlnaHQ9IjEwIiByeD0iMS40Ii8%2BPHBhdGggZD0ibTQgNiAyIDItMiAybTQuNSAwSDEyIi8%2BPC9zdmc%2B&labelColor=f4ebe1&logoWidth=16
+[badge-typescript]: https://img.shields.io/badge/Langage-TypeScript-e4cfb7?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2IiBmaWxsPSJub25lIiBzdHJva2U9IiM3MDQ3MWYiIHN0cm9rZS13aWR0aD0iMS40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Im01IDUtMyAzIDMgM202LTYgMyAzLTMgM20tMi04TDcgMTMiLz48L3N2Zz4%3D&labelColor=f4ebe1&logoWidth=16
