@@ -47,7 +47,6 @@ const state: State = {
   view: "dashboard",
   navigationToken: 0,
   renderToken: 0,
-  renderTask: null,
 };
 
 let sessionEnded = () => {};

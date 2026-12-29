@@ -149,5 +149,4 @@ export interface State {
   view: string;
   navigationToken: number;
   renderToken: number;
-  renderTask: RenderTask | null;
 }

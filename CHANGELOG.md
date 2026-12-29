@@ -1,5 +1,9 @@
 # Historique
 
+## Non publié
+
+- Extraction du chargement et du rendu PDF.js dans un module dédié.
+
 ## 1.1.1 — Statut de fin de relecture
 
 - Le statut « Terminé » s’affiche côté studio et côté client après la validation du studio.

@@ -1,4 +1,4 @@
-import type { Doc, PdfJs, PdfLoadingTask, PdfPage, Project } from "./types";
+import type { Doc, PdfPage, Project } from "./types";
 import {
   $,
   api,
@@ -24,23 +24,10 @@ import {
   setPageTitle,
   showURL,
 } from "./core";
+import { loadingMessage, loadPDFJs, PdfTasks } from "./pdf";
 import { openProject, refreshReviewAlerts } from "./projects";
 
-const pdfModuleUrl = "/assets/vendor/pdfjs/pdf.min.mjs";
-const loadingMessage = "Chargement du document…";
-
-let pdfjsPromise: Promise<PdfJs> | undefined;
-let pdfLoadingTask: PdfLoadingTask | null = null;
-
-function loadPDFJs() {
-  return (pdfjsPromise ??= import(/* @vite-ignore */ pdfModuleUrl).then(
-    (pdfjs: PdfJs) => {
-      pdfjs.GlobalWorkerOptions.workerSrc =
-        "/assets/vendor/pdfjs/pdf.worker.min.mjs";
-      return pdfjs;
-    },
-  ));
-}
+const pdfTasks = new PdfTasks();
 
 let commentWidth = 340;
 
@@ -110,12 +97,7 @@ function closePDF() {
   renderedWidth = 0;
   state.navigationToken++;
   state.renderToken++;
-  try {
-    state.renderTask?.cancel();
-  } catch {}
-  state.renderTask = null;
-  pdfLoadingTask?.destroy().catch(() => {});
-  pdfLoadingTask = null;
+  pdfTasks.close();
   state.pdf = null;
   state.doc = null;
   state.draft = null;
@@ -150,40 +132,19 @@ async function openDoc(id: number, knownProject?: Project) {
   try {
     const pdfjs = await loadPDFJs();
     if (token !== state.renderToken) return;
-    const loadingTask = pdfjs.getDocument({
-      url: previewURL("/api/documents/" + id + "/file"),
-      cMapUrl: "/assets/vendor/pdfjs/cmaps/",
-      cMapPacked: true,
-      standardFontDataUrl: "/assets/vendor/pdfjs/standard_fonts/",
-      wasmUrl: "/assets/vendor/pdfjs/wasm/",
-      iccUrl: "/assets/vendor/pdfjs/iccs/",
-      disableRange: false,
-      disableStream: false,
-      isEvalSupported: false,
-    });
-    pdfLoadingTask = loadingTask;
-    loadingTask.onProgress = ({ loaded, total }) => {
-      if (pdfLoadingTask !== loadingTask || !progress.isConnected) return;
-      if (!Number.isFinite(total) || total <= 0) {
-        progress.textContent = loadingMessage;
-        return;
-      }
-      const percent = Math.max(
-        0,
-        Math.min(100, Math.round((loaded / total) * 100)),
-      );
-      progress.textContent = `Chargement du document… ${percent} %`;
-    };
+    const loadingTask = pdfTasks.loadDocument(
+      pdfjs,
+      previewURL("/api/documents/" + id + "/file"),
+      progress,
+    );
     const pdf = await loadingTask.promise;
     if (
       state.renderToken !== token ||
       state.doc?.id !== docId ||
       state.view !== "viewer"
     ) {
-      if (pdfLoadingTask === loadingTask) {
-        pdfLoadingTask = null;
-        await loadingTask.destroy();
-      }
+      const destruction = pdfTasks.destroyLoadingTask(loadingTask);
+      if (destruction) await destruction;
       return;
     }
     state.pdf = pdf;
@@ -629,9 +590,7 @@ async function renderPage(positionPage?: (wrap: HTMLElement) => void) {
   if (!state.pdf || state.view !== "viewer") return;
   if (!positionPage) clearPinchPreview?.();
   let seq = ++state.renderToken;
-  try {
-    state.renderTask?.cancel();
-  } catch {}
+  pdfTasks.cancelRender();
   let area = $("#canvasArea");
   const pageNumber = state.page;
   let page: PdfPage;
@@ -644,38 +603,10 @@ async function renderPage(positionPage?: (wrap: HTMLElement) => void) {
   if (seq !== state.renderToken || !area.isConnected) return;
   const layoutWidth = area.offsetWidth;
   const zoom = state.zoom;
-  let natural = page.getViewport({ scale: 1 });
-  const padding = getComputedStyle(area);
-  const available = Math.max(
-    180,
-    area.clientWidth -
-      parseFloat(padding.paddingLeft) -
-      parseFloat(padding.paddingRight),
-  );
-  let displayScale = Math.min(available / natural.width, 1.8) * zoom;
-  let viewport = page.getViewport({ scale: displayScale });
-  const ratio = Math.min(
-    devicePixelRatio || 1,
-    2,
-    Math.sqrt(16_000_000 / (viewport.width * viewport.height)),
-    4096 / Math.max(viewport.width, viewport.height),
-  );
-  let width = Math.ceil(viewport.width),
-    height = Math.ceil(viewport.height);
   let wrap = document.createElement("div");
   wrap.className = "canvas-wrap" + (!canWrite() ? " readonly" : "");
   wrap.dataset.page = String(pageNumber);
-  wrap.style.width = width + "px";
-  wrap.style.height = height + "px";
-  let canvas = document.createElement("canvas");
-  canvas.className = "page-canvas";
-  canvas.width = Math.max(1, Math.floor(viewport.width * ratio));
-  canvas.height = Math.max(1, Math.floor(viewport.height * ratio));
-  canvas.style.width = width + "px";
-  canvas.style.height = height + "px";
-  canvas.setAttribute("aria-label", "Page " + pageNumber + " du document PDF");
-  wrap.append(canvas);
-  canvas.onclick = (e) => {
+  const onCanvasClick = (e: MouseEvent, canvas: HTMLCanvasElement) => {
     if (state.page !== pageNumber) return;
     if (!canWrite()) {
       toast("Ce document n’est plus ouvert à la relecture.", "error");
@@ -696,28 +627,21 @@ async function renderPage(positionPage?: (wrap: HTMLElement) => void) {
     renderComments();
     setTimeout(() => $("#commentBody")?.focus(), 20);
   };
-  const context = canvas.getContext("2d");
-  if (!context) throw Error("Canevas indisponible.");
-  const task = page.render({
-    canvasContext: context,
-    viewport,
-    transform: [
-      canvas.width / viewport.width,
-      0,
-      0,
-      canvas.height / viewport.height,
-      0,
-      0,
-    ],
-  });
-  state.renderTask = task;
+  const task = pdfTasks.renderCanvas(
+    page,
+    pageNumber,
+    area,
+    zoom,
+    wrap,
+    onCanvasClick,
+  );
   try {
     await task.promise;
   } catch (e) {
     if (seq === state.renderToken) throw e;
     return;
   } finally {
-    if (state.renderTask === task) state.renderTask = null;
+    pdfTasks.clearRenderTask(task);
   }
   if (seq !== state.renderToken || !area.isConnected) return;
   const pageChanged =
