@@ -4,6 +4,7 @@ import {
   api,
   app,
   brand,
+  userMenu,
   btn,
   date,
   dialog,
@@ -211,6 +212,7 @@ function viewerHead() {
     '</h3></div><div class="row">' +
     pill(d.decisions[0]?.status || "review") +
     (previewing() ? '<span class="pill">Aperçu client</span>' : "") +
+    (isAdmin() ? userMenu() : "") +
     "</div>"
   );
 }

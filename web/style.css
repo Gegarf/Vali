@@ -316,3 +316,23 @@ dialog .btn,.page-head .btn,.section-head .btn{overflow-wrap:anywhere}
   }
   .compact-review .decision-box .btn { min-height: 36px; }
 }
+
+/* Espace studio */
+.brand[data-action="dashboard"] .brand-name{border:0;padding:0}
+.user-menu{position:relative;flex:none}
+.user-toggle{display:flex;align-items:center;gap:4px;padding:4px 0;border:0;background:transparent;color:var(--muted)}
+.user-toggle .avatar{background:var(--green);color:white}
+.user-toggle>.icon{transform:rotate(90deg);width:15px}
+#userActions{position:absolute;z-index:20;right:0;top:calc(100% + 5px);width:216px;background:white;border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 6px 24px #29292118}
+#userActions strong,#userActions .btn{display:flex;width:100%;padding:11px 16px;justify-content:flex-start;border:0;font-size:15px;font-weight:400}
+#userActions strong{border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+#userActions .btn.danger{border-top:1px solid var(--line);color:#a34437}
+#userActions [aria-current]{background:var(--paper);color:var(--green)}
+.topbar:has(.user-menu) .crumb{min-width:0}
+.topbar:has(.user-menu) .crumb strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:820px){
+  .sidebar .brand[data-action="dashboard"]{display:none}
+}
+@media(max-width:560px){
+  .sidebar .brand[data-action="dashboard"],.sidebar .brand[data-action="dashboard"] .brand-name{display:block;font-size:18px}
+}

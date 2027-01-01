@@ -89,6 +89,7 @@ const es = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => htmlEntities[c]);
 
 const paths = {
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
   folder:
     '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -156,9 +157,11 @@ function brand(home = false) {
         (isAdmin() ? "dashboard" : "client-home") +
         '" title="Retour à l’accueil" aria-label="Retour à l’accueil">'
       : '<div class="brand">') +
-    '<img src="/logo" class="studio-logo" alt="' +
-    es(studioName || "Vali") +
-    '">' +
+    (home && isAdmin()
+      ? ""
+      : '<img src="/logo" class="studio-logo" alt="' +
+        es(studioName || "Vali") +
+        '">') +
     (portalName
       ? '<span class="brand-name">' +
         es(portalName) +
@@ -424,6 +427,20 @@ function setPageTitle(name = "") {
     [name, portalName, studioName].filter(Boolean).join(" — ") || "Vali";
 }
 
+function userMenu() {
+  return `<div class="user-menu">
+    <button class="user-toggle" aria-label="Menu administrateur" aria-controls="userActions" aria-expanded="false">
+      <span class="avatar">${icon("user")}</span>${icon("chevron")}
+    </button>
+    <div id="userActions" hidden>
+      <strong>Administrateur</strong>
+      ${btn("settings", "Paramètres", "settings", "", state.view === "settings" ? 'aria-current="page"' : "")}
+      ${btn("about", "À propos de Vali", "info", "", state.view === "about" ? 'aria-current="page"' : "")}
+      ${btn("logout", "Se déconnecter", "logout", "danger")}
+    </div>
+  </div>`;
+}
+
 function shell(content: string, crumb = "", view = "dashboard") {
   state.view = view;
   if (view === "dashboard") showURL("/");
@@ -433,66 +450,42 @@ function shell(content: string, crumb = "", view = "dashboard") {
   const displayName = previewing()
     ? state.project?.email || state.auth!.name
     : state.auth!.name;
+  const sidebar = isAdmin()
+    ? '<nav><div class="side-label">ESPACE DE TRAVAIL</div><button class="nav-btn active" data-action="dashboard">' +
+      icon("grid") +
+      "<span>Projets</span></button></nav>"
+    : '<nav><div class="side-label">ESPACE DE TRAVAIL</div><button class="nav-btn active" data-action="client-home">' +
+      icon("folder") +
+      '<span>Mon projet</span></button></nav><div class="side-footer"><span class="avatar">' +
+      es(initials(displayName)) +
+      '</span><div class="side-user"><div class="name">' +
+      es(displayName) +
+      "</div><small>" +
+      (previewing() ? "Aperçu client" : "Accès client") +
+      "</small></div>" +
+      btn(
+        previewing() ? "leave-preview" : "logout",
+        "",
+        "logout",
+        "icon",
+        previewing()
+          ? 'title="Quitter l’aperçu" aria-label="Quitter l’aperçu"'
+          : 'title="Se déconnecter" aria-label="Se déconnecter"',
+      ) +
+      "</div>";
   app.innerHTML =
     '<div class="shell"><aside class="sidebar">' +
     brand(true) +
-    '<nav><div class="side-label">ESPACE DE TRAVAIL</div>' +
-    (isAdmin()
-      ? [
-          ["dashboard", "Projets", "grid"],
-          ["settings", "Paramètres", "settings"],
-          ["about", "À propos", "info"],
-        ]
-          .map(
-            ([action, label, symbol]) =>
-              '<button type="button" class="nav-btn ' +
-              (view === action ? "active" : "") +
-              '" data-action="' +
-              action +
-              '" aria-label="' +
-              es(label) +
-              '"' +
-              (view === action ? ' aria-current="page"' : "") +
-              ">" +
-              icon(symbol) +
-              "<span>" +
-              es(label) +
-              "</span></button>",
-          )
-          .join("")
-      : '<button class="nav-btn active" data-action="client-home">' +
-        icon("folder") +
-        "<span>Mon projet</span></button>") +
-    '</nav><div class="side-footer"><span class="avatar">' +
-    es(initials(displayName)) +
-    '</span><div class="side-user"><div class="name">' +
-    es(displayName) +
-    "</div><small>" +
-    (previewing()
-      ? "Aperçu client"
-      : isAdmin()
-        ? "Administration"
-        : "Accès client") +
-    "</small></div>" +
-    btn(
-      previewing() ? "leave-preview" : "logout",
-      "",
-      "logout",
-      "icon",
-      previewing()
-        ? 'title="Quitter l’aperçu" aria-label="Quitter l’aperçu"'
-        : 'title="Se déconnecter" aria-label="Se déconnecter"',
-    ) +
-    '</div></aside><div class="content"><header class="topbar"><div class="crumb">' +
+    sidebar +
+    '</aside><div class="content"><header class="topbar"><div class="crumb">' +
     crumb +
-    '</div><div class="row"><span class="pill">' +
-    (previewing()
-      ? "Aperçu client · Lecture seule"
-      : isAdmin()
-        ? "Administration"
-        : "Espace client") +
-    "</span>" +
-    '</div></header><div class="mainpad">' +
+    "</div>" +
+    (isAdmin()
+      ? userMenu()
+      : '<div class="row"><span class="pill">' +
+        (previewing() ? "Aperçu client · Lecture seule" : "Espace client") +
+        "</span></div>") +
+    '</header><div class="mainpad">' +
     content +
     "</div></div></div>";
 }
@@ -633,4 +626,5 @@ export {
   setPageTitle,
   showURL,
   toast,
+  userMenu,
 };

@@ -513,7 +513,30 @@ setSessionEnded(() => {
   loginPage();
 });
 
+function toggleUserMenu(open: boolean) {
+  $("#userActions").hidden = !open;
+  $(".user-toggle").setAttribute("aria-expanded", String(open));
+}
+
+document.addEventListener("focusin", (e) => {
+  if (
+    $("#userActions:not([hidden])") &&
+    !(e.target as Element).closest(".user-menu")
+  )
+    toggleUserMenu(false);
+});
+
 document.addEventListener("click", (e) => {
+  const target = e.target as Element;
+  if (target.closest(".user-toggle")) {
+    toggleUserMenu($("#userActions").hidden);
+    return;
+  }
+  if (
+    $("#userActions:not([hidden])") &&
+    (!target.closest(".user-menu") || target.closest("button"))
+  )
+    toggleUserMenu(false);
   let el = (e.target as HTMLElement).closest<
     HTMLElement & { disabled?: boolean }
   >("[data-action]");
@@ -524,6 +547,11 @@ document.addEventListener("click", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
+  if ($("#userActions:not([hidden])") && e.key === "Escape") {
+    toggleUserMenu(false);
+    $(".user-toggle").focus();
+    return;
+  }
   if (
     (e.key === "Enter" || e.key === " ") &&
     (e.target as HTMLElement).matches("[role=button][data-action]")

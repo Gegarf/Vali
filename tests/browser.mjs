@@ -1358,13 +1358,35 @@ try {
     .getByRole("link", { name: "Retour à l’accueil", exact: true })
     .click();
   await a.getByRole("heading", { name: "Vos projets" }).waitFor();
-  const nav = a.locator(".sidebar nav");
-  assert.deepEqual(await nav.getByRole("button").allTextContents(), [
-    "Projets",
-    "Paramètres",
-    "À propos",
-  ]);
-  const about = nav.getByRole("button", { name: "À propos", exact: true });
+  assert.equal(
+    await a.locator(".sidebar .studio-logo, .sidebar .side-footer").count(),
+    0,
+  );
+  assert.equal(
+    await a.locator(".brand-sub").innerText(),
+    "ESPACE DE VALIDATION",
+  );
+  const menu = a.getByRole("button", { name: "Menu administrateur" });
+  const actions = a.locator("#userActions");
+  const about = actions.locator('[data-action="about"]');
+  await menu.click();
+  await actions.getByText("Administrateur").waitFor();
+  await menu.click();
+  assert.ok(await actions.isHidden());
+  await menu.click();
+  await a.locator("h1").click();
+  assert.ok(await actions.isHidden());
+  await menu.press("Enter");
+  await a.keyboard.press("Tab");
+  assert.ok(
+    await actions
+      .locator('[data-action="settings"]')
+      .evaluate((el) => el === document.activeElement),
+  );
+  await a.keyboard.press("Escape");
+  assert.ok(await actions.isHidden());
+  assert.ok(await menu.evaluate((el) => el === document.activeElement));
+  await menu.click();
   await about.click();
   await a
     .getByRole("heading", { name: "À propos de Vali", exact: true })
@@ -1398,7 +1420,10 @@ try {
   await a
     .getByText("Dernière version stable · v0.9.4", { exact: true })
     .waitFor();
-  await nav.getByRole("button", { name: "Paramètres", exact: true }).click();
+  await menu.click();
+  await actions
+    .getByRole("button", { name: "Paramètres", exact: true })
+    .click();
   await checkExport(
     a,
     "Exporter les données",
@@ -1462,7 +1487,10 @@ try {
   await a.locator("#loginForm input[name=password]").fill(newAdmin);
   await a.getByRole("button", { name: "Accéder" }).click();
   await a.getByRole("heading", { name: "Vos projets" }).waitFor();
-  await a.locator(".nav-btn[data-action=settings]").click();
+  await menu.click();
+  await actions
+    .getByRole("button", { name: "Paramètres", exact: true })
+    .click();
   await a
     .getByRole("heading", { name: "Compte administrateur", exact: true })
     .waitFor();
@@ -1488,6 +1516,7 @@ try {
     }
   };
   await assertMobileWidth();
+  await menu.click();
   await about.click();
   await a.getByRole("progressbar", { name: /Part du volume/ }).waitFor();
   await assertMobileWidth();
@@ -1498,7 +1527,10 @@ try {
     (await storageCard.boundingBox()).width,
     (await versionCard.boundingBox()).width,
   );
-  await nav.getByRole("button", { name: "Paramètres", exact: true }).click();
+  await menu.click();
+  await actions
+    .getByRole("button", { name: "Paramètres", exact: true })
+    .click();
   for (const name of [
     "Importer une archive",
     "Configurer SMTP",
@@ -1572,6 +1604,9 @@ try {
   await a.getByRole("heading", { name: "Vos projets" }).waitFor();
   if (await a.locator(".proj").filter({ hasText: "Projet navigateur" }).count())
     throw Error("Le projet supprimé reste visible");
+  await menu.click();
+  await actions.getByRole("button", { name: "Se déconnecter" }).click();
+  await a.locator("#loginForm").waitFor();
   console.log("Changement administrateur dans le navigateur : OK");
   console.log(
     "Tests navigateur : OK (connexion admin/client, création projet, régénération du lien, upload, verrouillage, PDF multipage, marqueur, confirmation unique et verrouillage définitif, masquage des phases traitées)",
