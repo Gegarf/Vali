@@ -5,6 +5,7 @@ import {
   app,
   brand,
   userMenu,
+  rememberProject,
   btn,
   date,
   dialog,
@@ -119,6 +120,7 @@ async function openDoc(id: number, knownProject?: Project) {
   const token = state.renderToken;
   state.doc = doc;
   state.project = project;
+  if (isAdmin()) rememberProject(project.id);
   restoreReadingPreferences(doc);
   state.filter = "all";
   state.view = "viewer";

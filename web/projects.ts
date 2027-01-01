@@ -19,6 +19,8 @@ import {
   exportLink,
   field,
   filteredProjects,
+  rememberProject,
+  renderRecentProjects,
   reviewsByProject,
   updateProjectNavigation,
   form,
@@ -226,6 +228,7 @@ async function refreshProjectView() {
 function renderProjects(q = "") {
   const filter = projectFilter;
   updateProjectNavigation(filter, q);
+  renderRecentProjects();
   const projects = filteredProjects(filter, q);
   $("#projectsList").innerHTML = projects.length
     ? '<div class="cards">' +
@@ -276,6 +279,7 @@ async function openProject(id: number) {
   if (token !== state.navigationToken) return;
   closePDF();
   state.project = project;
+  if (isAdmin()) rememberProject(id);
   showURL(isAdmin() ? "/projets/" + id : previewURL("/projet"));
   renderProject();
 }

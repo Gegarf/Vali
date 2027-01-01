@@ -300,6 +300,10 @@ try {
   await a
     .getByRole("heading", { name: "Projet navigateur", exact: true })
     .waitFor();
+  const quickLinks = a.locator("#recentList button");
+  await quickLinks.first().waitFor();
+  assert.equal(await quickLinks.first().getAttribute("aria-current"), "page");
+  assert.equal(await quickLinks.first().textContent(), "Projet navigateur");
   const projectPath = new URL(a.url()).pathname.replace(
     "/projets/",
     "/api/projects/",
@@ -771,7 +775,19 @@ try {
   await a.locator(".doc-row").filter({ hasText: "Plan UI" }).click();
   await a.locator("#commentBody").waitFor({ state: "hidden" });
   await a.goto(BASE);
+  await quickLinks.filter({ hasText: "Projet navigateur" }).click();
+  await a
+    .getByRole("heading", { name: "Projet navigateur", exact: true })
+    .waitFor();
+  await category("all").click();
   await a.locator('.proj[data-id="' + p.id + '"]').click();
+  await a.locator('#recentList [aria-current="page"]').waitFor();
+  assert.deepEqual(
+    await a.evaluate(() =>
+      JSON.parse(localStorage.getItem("vali-recent-projects")),
+    ),
+    [p.id, Number(projectPath.split("/").pop())],
+  );
   const sentButton = a.locator(
     '.doc-row[data-id="' +
       d.id +
@@ -1638,6 +1654,10 @@ try {
   if (await a.locator(".proj").filter({ hasText: "Projet navigateur" }).count())
     throw Error("Le projet supprimé reste visible");
   await menu.click();
+  assert.equal(
+    await quickLinks.filter({ hasText: "Projet navigateur" }).count(),
+    0,
+  );
   await actions.getByRole("button", { name: "Se déconnecter" }).click();
   await a.locator("#loginForm").waitFor();
   console.log("Changement administrateur dans le navigateur : OK");

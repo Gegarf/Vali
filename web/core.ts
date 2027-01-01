@@ -452,6 +452,57 @@ function filteredProjects(filter: string, q: string) {
   });
 }
 
+const recentProjectsKey = "vali-recent-projects";
+let recentProjects: number[] = [];
+try {
+  const saved: unknown = JSON.parse(
+    localStorage.getItem(recentProjectsKey) ?? "[]",
+  );
+  if (Array.isArray(saved))
+    recentProjects = [
+      ...new Set(saved.filter((id) => Number.isSafeInteger(id) && id > 0)),
+    ].slice(0, 5);
+} catch {
+  // Keep the list in memory when storage is unavailable.
+}
+
+function saveRecentProjects(ids: number[]) {
+  recentProjects = ids;
+  try {
+    localStorage.setItem(recentProjectsKey, JSON.stringify(ids));
+  } catch {
+    // Browsing without persistent storage is supported.
+  }
+}
+
+function rememberProject(id: number) {
+  saveRecentProjects(
+    [id, ...recentProjects.filter((other) => other !== id)].slice(0, 5),
+  );
+}
+
+function renderRecentProjects() {
+  const recent = $("#recentProjects");
+  if (!recent) return;
+  const projects = recentProjects.flatMap((id) =>
+    state.projects.filter((p) => p.id === id),
+  );
+  if (projects.length !== recentProjects.length)
+    saveRecentProjects(projects.map((p) => p.id));
+  const html = projects
+    .map((p) => {
+      const current = state.view === "project" && state.project?.id === p.id;
+      return `<button class="nav-btn${current ? " active" : ""}" data-action="open-project" data-id="${p.id}" title="${es(p.name)}" ${current ? 'aria-current="page"' : ""}>${icon("folder")}<span>${es(p.name)}</span></button>`;
+    })
+    .join("");
+  const list = $("#recentList");
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  if (list.innerHTML !== template.innerHTML)
+    list.replaceChildren(template.content);
+  recent.hidden = !projects.length;
+}
+
 function projectNavigation() {
   return (
     '<nav id="projectNav" aria-label="Projets"><div class="side-label">PROJETS</div>' +
@@ -463,7 +514,7 @@ function projectNavigation() {
       </button>`,
       )
       .join("") +
-    "</nav>"
+    '<section id="recentProjects" hidden><div class="side-label">ACCÈS RAPIDE</div><div id="recentList"></div></section></nav>'
   );
 }
 
@@ -490,6 +541,7 @@ async function refreshNavigation() {
   if (!nav.isConnected) return;
   state.projects = projects;
   updateProjectNavigation();
+  renderRecentProjects();
 }
 
 function userMenu() {
@@ -692,6 +744,8 @@ export {
   showURL,
   toast,
   userMenu,
+  rememberProject,
+  renderRecentProjects,
   filteredProjects,
   reviewsByProject,
   updateProjectNavigation,
