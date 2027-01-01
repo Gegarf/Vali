@@ -1,4 +1,4 @@
-import type { State } from "./types";
+import type { ProjectSummary, State } from "./types";
 
 function $(s: "#dialog"): HTMLDialogElement;
 
@@ -92,6 +92,7 @@ const paths = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
   folder:
     '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
@@ -427,6 +428,70 @@ function setPageTitle(name = "") {
     [name, portalName, studioName].filter(Boolean).join(" — ") || "Vali";
 }
 
+const projectFilters = [
+  ["all", "Mes projets", "folder"],
+  ["studio", "Retour client", "message"],
+  ["client", "En attente", "clock"],
+] as const;
+const reviewsByProject = new Map<number, number>();
+
+function filteredProjects(filter: string, q: string) {
+  const normalize = (text: string) =>
+    text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const search = normalize(q);
+  return state.projects.filter((p) => {
+    if (!normalize(p.name + " " + p.email).includes(search)) return false;
+    switch (filter) {
+      case "studio":
+        return reviewsByProject.has(p.id);
+      case "client":
+        return p.awaiting_client > 0;
+      default:
+        return true;
+    }
+  });
+}
+
+function projectNavigation() {
+  return (
+    '<nav id="projectNav" aria-label="Projets"><div class="side-label">PROJETS</div>' +
+    projectFilters
+      .map(
+        ([key, label, symbol]) =>
+          `<button class="nav-btn" data-action="dashboard" data-category="${key}" aria-label="${label}" title="${label}">
+        ${icon(symbol)}<span class="nav-label">${label}</span><small></small>
+      </button>`,
+      )
+      .join("") +
+    "</nav>"
+  );
+}
+
+function updateProjectNavigation(filter = "", q = "") {
+  for (const [key, label] of projectFilters) {
+    const button = $('button[data-category="' + key + '"]');
+    if (!button) return;
+    button.classList.toggle("active", key === filter);
+    if (key === filter) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+    button.querySelector("small")!.textContent = String(
+      filteredProjects(key, q).length,
+    );
+    if (key === filter)
+      $("#projectsHeading").textContent =
+        key === "all" ? "Tous les projets" : label;
+  }
+}
+
+async function refreshNavigation() {
+  const nav = $("#projectNav");
+  if (!nav || state.view === "dashboard") return;
+  const projects = await api<ProjectSummary[]>("/projects");
+  if (!nav.isConnected) return;
+  state.projects = projects;
+  updateProjectNavigation();
+}
+
 function userMenu() {
   return `<div class="user-menu">
     <button class="user-toggle" aria-label="Menu administrateur" aria-controls="userActions" aria-expanded="false">
@@ -451,9 +516,7 @@ function shell(content: string, crumb = "", view = "dashboard") {
     ? state.project?.email || state.auth!.name
     : state.auth!.name;
   const sidebar = isAdmin()
-    ? '<nav><div class="side-label">ESPACE DE TRAVAIL</div><button class="nav-btn active" data-action="dashboard">' +
-      icon("grid") +
-      "<span>Projets</span></button></nav>"
+    ? projectNavigation()
     : '<nav><div class="side-label">ESPACE DE TRAVAIL</div><button class="nav-btn active" data-action="client-home">' +
       icon("folder") +
       '<span>Mon projet</span></button></nav><div class="side-footer"><span class="avatar">' +
@@ -488,6 +551,8 @@ function shell(content: string, crumb = "", view = "dashboard") {
     '</header><div class="mainpad">' +
     content +
     "</div></div></div>";
+  if (isAdmin() && view !== "dashboard")
+    void refreshNavigation().catch(() => {});
 }
 
 function empty(title: string, body: string, button = "", ic = "folder") {
@@ -627,4 +692,8 @@ export {
   showURL,
   toast,
   userMenu,
+  filteredProjects,
+  reviewsByProject,
+  updateProjectNavigation,
+  refreshNavigation,
 };

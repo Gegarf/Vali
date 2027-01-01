@@ -18,6 +18,9 @@ import {
   es,
   exportLink,
   field,
+  filteredProjects,
+  reviewsByProject,
+  updateProjectNavigation,
   form,
   icon,
   initials,
@@ -55,6 +58,7 @@ async function refreshReviewAlerts() {
   const notice = $("#reviewAlerts");
   if (!isAdmin()) {
     reviewAlerts = [];
+    reviewsByProject.clear();
     notice.hidden = true;
     notice.innerHTML = "";
     return;
@@ -71,6 +75,12 @@ async function refreshReviewAlerts() {
         (alert, index) => alert.decision_id !== reviewAlerts[index].decision_id,
       );
     reviewAlerts = next;
+    reviewsByProject.clear();
+    for (const { project_id } of reviewAlerts)
+      reviewsByProject.set(
+        project_id,
+        (reviewsByProject.get(project_id) ?? 0) + 1,
+      );
     notice.hidden = next.length === 0;
     if (changed)
       notice.innerHTML = next.length
@@ -83,6 +93,7 @@ async function refreshReviewAlerts() {
         : "";
     if (changed && state.view === "dashboard" && $("#projectsList"))
       renderProjects($("#projectSearch").value);
+    else if (changed) updateProjectNavigation();
   } catch {
   } finally {
     reviewPoll = false;
@@ -119,26 +130,32 @@ function reviewAlertsModal() {
   );
 }
 
-async function dashboard() {
+let projectFilter = "all";
+
+async function dashboard(category?: string) {
+  if (category && state.view === "dashboard" && $("#projectSearch")) {
+    projectFilter = category;
+    renderProjects($("#projectSearch").value);
+    return;
+  }
   const token = ++state.navigationToken;
   const projects = await api<ProjectSummary[]>("/projects");
   if (token !== state.navigationToken) return;
   closePDF();
   state.projects = projects;
+  projectFilter = category || "all";
   let content =
     '<div class="page-head"><div><h1>Vos projets</h1><p>Organisez les échanges et les validations de chaque projet.</p></div>' +
     btn("new-project", "Nouveau projet", "plus", "primary") +
     '</div><div class="metrics" id="projectMetrics">' +
     dashboardMetrics() +
-    '</div><div class="section-head"><h2>Tous les projets</h2><div class="row"><select id="projectFilter" aria-label="Filtrer les projets"><option value="all">Tous</option><option value="studio">Retour client</option><option value="client">En attente du client</option></select><div class="search">' +
+    '</div><div class="section-head"><h2 id="projectsHeading">Tous les projets</h2><div class="row"><div class="search">' +
     icon("search") +
     '<input id="projectSearch" placeholder="Rechercher un projet" aria-label="Rechercher"></div></div></div><div id="projectsList"></div>';
   shell(content, "<strong>Projets</strong>", "dashboard");
   renderProjects();
   $("#projectSearch").oninput = (e) =>
     renderProjects((e.target as HTMLInputElement).value);
-  $("#projectFilter").onchange = () =>
-    renderProjects($("#projectSearch").value);
 }
 
 function dashboardMetrics() {
@@ -207,27 +224,9 @@ async function refreshProjectView() {
 }
 
 function renderProjects(q = "") {
-  const filter = ($("#projectFilter") as HTMLSelectElement)?.value || "all";
-  const normalize = (text: string) =>
-    text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-  const search = normalize(q);
-  const reviewsByProject = new Map<number, number>();
-  for (const { project_id } of reviewAlerts)
-    reviewsByProject.set(
-      project_id,
-      (reviewsByProject.get(project_id) ?? 0) + 1,
-    );
-  const projects = state.projects.filter((p) => {
-    if (!normalize(p.name + " " + p.email).includes(search)) return false;
-    switch (filter) {
-      case "studio":
-        return reviewsByProject.has(p.id);
-      case "client":
-        return p.awaiting_client > 0;
-      default:
-        return true;
-    }
-  });
+  const filter = projectFilter;
+  updateProjectNavigation(filter, q);
+  const projects = filteredProjects(filter, q);
   $("#projectsList").innerHTML = projects.length
     ? '<div class="cards">' +
       projects

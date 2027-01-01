@@ -191,7 +191,14 @@ dialog{border-radius:2px;border-color:#e6ded5;box-shadow:0 20px 80px #02020222}d
 .upload-zone.dragging{background:#fff4d6;border-color:#a1732c}
 #uploadProgress{width:100%;height:12px;accent-color:#a1732c}
 #uploadStatus{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
-#projectFilter{min-height:36px;border:1px solid var(--line);background:white;color:var(--ink);padding:6px 10px}
+#projectNav small{margin-left:auto;color:inherit;letter-spacing:0;font-variant-numeric:tabular-nums}
+@media(max-width:820px){
+  #projectNav .nav-label{display:none}
+  #projectNav .nav-btn{gap:4px;padding-inline:4px}
+}
+@media(max-width:560px){
+  #projectNav .nav-btn{padding:10px 6px}
+}
 @media(max-width:560px){.section-head>.row{flex-wrap:wrap}}
 .phase.dragging{outline:2px dashed #a1732c;outline-offset:2px}
 .phase.dragging,.phase.dragging .phase-head,.phase.dragging .doc-row{background:#fff4d6}

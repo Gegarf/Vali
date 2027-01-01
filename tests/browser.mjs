@@ -731,9 +731,42 @@ try {
     .getByRole("button", { name: "Fermer", exact: true })
     .click();
   await a.getByRole("link", { name: "Retour à l’accueil" }).click();
-  await a.locator("#projectFilter").selectOption("client");
+  await a.locator("#projectSearch").waitFor();
+  assert.equal(await a.locator("#projectFilter").count(), 0);
+  const category = (key) => a.locator('[data-category="' + key + '"]');
+  const projects = await a.request
+    .get(BASE + "/api/projects")
+    .then((r) => r.json());
+  const pending = await a.request
+    .get(BASE + "/api/reviews/pending")
+    .then((r) => r.json());
+  for (const [key, expected] of [
+    ["all", projects],
+    [
+      "studio",
+      projects.filter((project) =>
+        pending.some((review) => review.project_id === project.id),
+      ),
+    ],
+    ["client", projects.filter((project) => project.awaiting_client > 0)],
+  ]) {
+    await category(key).click();
+    assert.deepEqual(
+      await a
+        .locator(".proj")
+        .evaluateAll((items) => items.map((item) => Number(item.dataset.id))),
+      expected.map((project) => project.id),
+    );
+    assert.equal(
+      await category(key).locator("small").textContent(),
+      String(expected.length),
+    );
+  }
+  await a.locator("#projectSearch").fill("NÂVIGATEUR");
   await a.locator(".proj").filter({ hasText: "Projet navigateur" }).waitFor();
-  await a.locator("#projectFilter").selectOption("all");
+  await category("all").click();
+  assert.equal(await a.locator(".proj").count(), 1);
+  assert.equal(await category("all").locator("small").textContent(), "1");
   await a.locator(".proj").filter({ hasText: "Projet navigateur" }).click();
   await a.locator(".doc-row").filter({ hasText: "Plan UI" }).click();
   await a.locator("#commentBody").waitFor({ state: "hidden" });
@@ -1565,7 +1598,7 @@ try {
     d.name + " — Portail de relecture — Organisation navigateur"
   )
     throw Error("Nom client non personnalisé");
-  await a.locator('.nav-btn[data-action="dashboard"]').click();
+  await category("all").click();
   await a.locator(".proj").filter({ hasText: "Projet navigateur" }).click();
   await a
     .locator(".doc-row")

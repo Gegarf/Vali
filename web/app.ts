@@ -33,6 +33,7 @@ import {
   field,
   isAdmin,
   previewProject,
+  refreshNavigation,
   previewURL,
   previewing,
   setSessionEnded,
@@ -281,7 +282,7 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
       await openDoc(id);
       break;
     case "dashboard":
-      await dashboard();
+      await dashboard(el.dataset.category);
       break;
     case "about":
       await about();
@@ -592,7 +593,10 @@ async function refresh() {
   const session = state.auth;
   const navigation = state.navigationToken;
   try {
-    await refreshReviewAlerts();
+    await Promise.all([
+      refreshReviewAlerts(),
+      refreshNavigation().catch(() => {}),
+    ]);
     if (session !== state.auth || navigation !== state.navigationToken) return;
     else if (
       state.view === "viewer" &&
