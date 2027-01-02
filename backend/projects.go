@@ -27,6 +27,12 @@ EXISTS(SELECT 1 FROM notifications n WHERE n.document_id=d.id AND n.status='sent
 (SELECT n.status FROM notifications n WHERE n.document_id=d.id ORDER BY n.id DESC LIMIT 1) AS last_email_status,
 ` + reviewStatusSQL + ` AS status FROM documents d`
 
+// Variante client : les colonnes d'e-mail sont retirées de la réponse, autant
+// ne pas exécuter leurs sous-requêtes pour rien.
+const docSummaryClientSQL = `SELECT d.id,d.phase_id,d.name,d.pages,d.size,d.created_at,` + reviewLockedSQL + ` AS locked,
+(SELECT COUNT(*) FROM comments m WHERE m.document_id=d.id) AS comments,
+` + reviewStatusSQL + ` AS status FROM documents d`
+
 // adminProject authentifie l'administrateur et vérifie l'accès au projet.
 func (a *App) adminProject(r *http.Request) (Session, int64) {
 	s, p := a.admin(r, true), pathID(r)
@@ -118,15 +124,16 @@ func (a *App) getProject(w http.ResponseWriter, r *http.Request) any {
 		delete(project, "share_reusable")
 	}
 	phases := list(a.db, "SELECT id,name,position FROM phases WHERE project_id=? ORDER BY position,id", p)
-	documents := list(a.db, docSummarySQL+" JOIN phases f ON f.id=d.phase_id WHERE f.project_id=? ORDER BY d.created_at DESC,d.id DESC", p)
+	summarySQL := docSummarySQL
+	if s.Role != "admin" {
+		summarySQL = docSummaryClientSQL
+	}
+	documents := list(a.db, summarySQL+" JOIN phases f ON f.id=d.phase_id WHERE f.project_id=? ORDER BY d.created_at DESC,d.id DESC", p)
 	byPhase := make(map[int64][]Row, len(phases))
 	for _, doc := range documents {
 		phaseID := num(doc["phase_id"])
 		delete(doc, "phase_id")
-		if s.Role != "admin" {
-			delete(doc, "email_sent")
-		}
-		if s.Role != "admin" || doc["last_email_status"] != "failed" {
+		if s.Role == "admin" && doc["last_email_status"] != "failed" {
 			delete(doc, "last_email_status")
 		}
 		byPhase[phaseID] = append(byPhase[phaseID], doc)
