@@ -62,6 +62,28 @@ func (a *App) prepareProjectExport(r *http.Request, p int64) (*os.File, string) 
 		}
 		documents = list(a.db, `SELECT d.id,d.phase_id,d.name,d.storage,d.pages,d.size,d.sha256,d.created_at,`+reviewLockedSQL+` AS locked
 		 FROM documents d JOIN phases f ON f.id=d.phase_id WHERE f.project_id=? ORDER BY d.id`, p)
+		// Deux requêtes ensemblistes au lieu d'une paire par document : le
+		// verrou global n'est pas retenu pendant D allers-retours SQL.
+		commentsByDocument := map[int64][]Row{}
+		for _, c := range list(a.db, `SELECT m.id,m.document_id,m.page,m.x,m.y,m.author,m.role,m.created_at,m.body,m.edited_at,
+		 ROW_NUMBER() OVER(PARTITION BY m.document_id ORDER BY m.id) AS number,
+		 CASE WHEN m.role=? AND (m.role='admin' OR (m.owner_hash=? AND m.author=?)) THEN 1 ELSE 0 END AS mine
+		 FROM comments m JOIN documents d ON d.id=m.document_id JOIN phases f ON f.id=d.phase_id
+		 WHERE f.project_id=? ORDER BY m.id`, s.Role, "", s.Name, p) {
+			if num(c["page"]) == 0 {
+				delete(c, "x")
+				delete(c, "y")
+			}
+			delete(c, "mine")
+			id := num(c["document_id"])
+			commentsByDocument[id] = append(commentsByDocument[id], c)
+		}
+		decisionsByDocument := map[int64][]Row{}
+		for _, decision := range list(a.db, `SELECT s.* FROM decisions s JOIN documents d ON d.id=s.document_id
+		 JOIN phases f ON f.id=d.phase_id WHERE f.project_id=? ORDER BY s.id`, p) {
+			id := num(decision["document_id"])
+			decisionsByDocument[id] = append(decisionsByDocument[id], decision)
+		}
 		for _, d := range documents {
 			storage := str(d["storage"])
 			if !storageName.MatchString(storage) {
@@ -70,11 +92,16 @@ func (a *App) prepareProjectExport(r *http.Request, p int64) (*os.File, string) 
 			must(os.Link(filepath.Join(a.cfg.DataDir, "pdf", storage), filepath.Join(snapshot, storage)))
 			id := num(d["id"])
 			documentNames[id] = exportName(str(d["name"]), id)
-			d["comments"] = documentComments(a.db, id, s, "")
-			for _, c := range d["comments"].([]Row) {
-				delete(c, "mine")
+			comments := commentsByDocument[id]
+			if comments == nil {
+				comments = []Row{}
 			}
-			d["decisions"] = list(a.db, "SELECT * FROM decisions WHERE document_id=? ORDER BY id", id)
+			d["comments"] = comments
+			decisions := decisionsByDocument[id]
+			if decisions == nil {
+				decisions = []Row{}
+			}
+			d["decisions"] = decisions
 		}
 		manifest = Row{"portal_name": portalName(a.db), "studio_name": studioName(a.db), "project": project, "phases": phases, "documents": documents}
 	}()
