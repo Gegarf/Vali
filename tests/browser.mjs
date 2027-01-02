@@ -390,6 +390,7 @@ try {
   await a
     .getByRole("heading", { name: "Projet navigateur", exact: true })
     .waitFor();
+  assert.equal(await a.locator(".page-head h1 + p").textContent(), "0 documents");
   const pdfContentWidth = await a.locator(".phase-grid").evaluate(
     (element) => element.getBoundingClientRect().width,
   );
@@ -1867,7 +1868,7 @@ try {
   a.once("dialog", (confirmation) => confirmation.accept());
   await a.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await a
-    .locator(".page-head")
+    .locator(".communication-client")
     .getByText("nouvelle-adresse@example.com")
     .waitFor();
   await a.getByRole("button", { name: "Accès coupé", exact: true }).waitFor();

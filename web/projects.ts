@@ -320,8 +320,7 @@ function renderProject() {
     '<div class="page-head"><div><div class="eyebrow">Projet</div><h1>' +
     es(p.name) +
     "</h1><p>" +
-    es(p.email) +
-    " · " +
+    (admin ? "" : es(p.email) + " · ") +
     count(docs, "document") +
     '</p></div><div class="row">' +
     (admin
