@@ -87,10 +87,12 @@ export interface Notification {
   kind: "document" | "reminder";
   project_name: string;
   document_name: string;
+  document_id?: number;
   email: string;
   status: "sent" | "pending" | "failed" | "cancelled";
   last_error: string;
   created_at: string;
+  sent_at?: string | null;
   attempts: number;
 }
 

@@ -63,6 +63,17 @@ async function checkCompletedDocument(page, documentID, label) {
   await page.setViewportSize(viewport);
 }
 
+async function selectCommunicationDocument(page, action, documentName) {
+  await page.getByRole("button", { name: action, exact: true }).click();
+  const picker = page.locator("dialog");
+  await picker
+    .locator(".communication-document")
+    .filter({ hasText: documentName })
+    .locator('input[type="radio"]')
+    .check();
+  await picker.getByRole("button", { name: "Continuer", exact: true }).click();
+}
+
 async function waitForFittedPDF(page) {
   await page.waitForFunction(() => {
     const area = document.querySelector("#canvasArea");
@@ -325,6 +336,7 @@ try {
     await a.setViewportSize({ width, height: 900 });
     await checkNarrowLayout(a, width, "projet", [
       ".page-head",
+      ".communication-bar",
       ".section-head",
     ]);
     if (width <= 560) {
@@ -701,11 +713,7 @@ try {
   if (await a.getByRole("button", { name: "E-mail", exact: true }).count())
     throw Error("Le lecteur contient encore un bouton E-mail");
   await a.getByRole("button", { name: "Retour au projet" }).click();
-  const notify = a
-    .locator(".doc-row")
-    .filter({ hasText: "Détail A" })
-    .getByRole("button", { name: "E-mail", exact: true });
-  await notify.click();
+  await selectCommunicationDocument(a, "Envoyer un e-mail", "Détail A");
   await a
     .locator("#mailPreview strong")
     .filter({ hasText: "Nouveau document" })
@@ -746,7 +754,7 @@ try {
   };
   try {
     await configureSMTP("127.0.0.1");
-    await notify.click();
+    await selectCommunicationDocument(a, "Relancer", "Détail A");
     await a.locator("dialog select[name=kind]").selectOption("reminder");
     await send.click();
     await a.getByText("E-mail mis en file d’envoi.", { exact: true }).waitFor();
@@ -754,7 +762,7 @@ try {
     trap.close();
     await configureSMTP("");
   }
-  await a.getByRole("button", { name: "Envois d’e-mails" }).click();
+  await a.locator('[data-action="project-mail"]').click();
   await a.locator("dialog").getByText("Relance ·", { exact: false }).waitFor();
   await a
     .locator("dialog")
@@ -814,12 +822,10 @@ try {
     ),
     [p.id, Number(projectPath.split("/").pop())],
   );
-  const sentButton = a.locator(
-    '.doc-row[data-id="' +
-      d.id +
-      '"] button[data-action="notify-client"].orange',
+  const sentIndicator = a.locator(
+    '.doc-row[data-id="' + d.id + '"] .mail-sent',
   );
-  await sentButton.waitFor();
+  await sentIndicator.waitFor();
   await a
     .locator('.doc-row[data-id="' + d.id + '"]')
     .getByText("Attente retour client", { exact: true })
@@ -1343,16 +1349,12 @@ try {
   if (await a.getByRole("button", { name: "E-mail", exact: true }).count())
     throw Error("Le lecteur contient encore un bouton E-mail");
   await a.getByRole("button", { name: "Retour au projet" }).click();
-  if (
-    !(await target
-      .getByRole("button", { name: "E-mail", exact: true })
-      .isDisabled())
-  )
-    throw Error("Envoi d’e-mail encore possible après validation client");
-  await a.getByRole("button", { name: "Envois d’e-mails" }).click();
+  if (await a.locator('[data-action="notify-client"]').count())
+    throw Error("Ancien bouton d’e-mail encore présent sur un PDF");
+  await a.locator('[data-action="project-mail"]').click();
   await a
     .locator("dialog")
-    .getByRole("heading", { name: "Envois d’e-mails" })
+    .getByRole("heading", { name: "Historique des e-mails" })
     .waitFor();
   await a
     .locator("dialog")

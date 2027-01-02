@@ -16,6 +16,10 @@ import {
   uploadModal,
 } from "./projects";
 import {
+  projectCommunicationModal,
+  refreshCommunicationBar,
+} from "./communication";
+import {
   $,
   api,
   app,
@@ -67,7 +71,6 @@ import {
   changeAdminPassword,
   changeIdentity,
   emailTemplatesModal,
-  notifyModal,
   checkVersion,
   importDataModal,
   settings,
@@ -351,11 +354,14 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
     case "project-mail":
       await projectMailModal();
       break;
+    case "communication-send":
+      projectCommunicationModal("document");
+      break;
+    case "communication-remind":
+      projectCommunicationModal("reminder");
+      break;
     case "email-templates":
       await emailTemplatesModal();
-      break;
-    case "notify-client":
-      await notifyModal(id);
       break;
     case "smtp-settings":
       await smtpModal();
@@ -589,6 +595,9 @@ async function refresh() {
     await Promise.all([
       refreshReviewAlerts(),
       refreshNavigation().catch(() => {}),
+      ...(state.view === "project" && state.project && !dialog.open
+        ? [refreshCommunicationBar(state.project.id)]
+        : []),
     ]);
     if (session !== state.auth || navigation !== state.navigationToken) return;
     else if (

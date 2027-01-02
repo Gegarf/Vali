@@ -37,6 +37,11 @@ import {
   toast,
 } from "./core";
 import { closePDF, openDoc } from "./viewer";
+import {
+  communicationBar,
+  refreshCommunicationBar,
+  updateCommunicationBar,
+} from "./communication";
 
 let reviewAlerts: ReviewAlert[] = [];
 
@@ -310,12 +315,13 @@ function renderProject() {
           : "") +
         btn("project-edit", "Paramètres", "settings")
       : "") +
-    '</div></div><div class="section-head"><h2>' +
+    '</div></div>' +
+    (admin ? communicationBar(p) : "") +
+    '<div class="section-head"><h2>' +
     (admin ? "Phases du projet" : "Documents partagés") +
     '</h2><div class="row">' +
     (admin
-      ? btn("project-mail", "Envois d’e-mails", "mail") +
-        exportLink("/projects/" + p.id + "/export", "Exporter le projet") +
+      ? exportLink("/projects/" + p.id + "/export", "Exporter le projet") +
         btn("new-phase", "Ajouter une phase", "plus", "primary")
       : "") +
     '</div></div><div class="phase-grid">' +
@@ -340,6 +346,7 @@ function renderProject() {
       "</strong>",
     "project",
   );
+  if (admin) void refreshCommunicationBar(p.id);
   for (const { id } of phases) {
     const toggle = $("#phase-toggle-" + id);
     const documents = $("#phase-documents-" + id);
@@ -455,27 +462,13 @@ function phaseHTML(f: Phase) {
               "</small>" +
               (isAdmin() && d.last_email_status === "failed"
                 ? '<small class="mail-failure">Dernier e-mail en échec</small>'
-                : "") +
+                : isAdmin() && d.email_sent
+                  ? '<small class="mail-sent">E-mail envoyé</small>'
+                  : "") +
               "</div>" +
               '<div class="doc-status">' +
               pill(d.status) +
               "</div>" +
-              (isAdmin() && state.project!.access_enabled
-                ? btn(
-                    "notify-client",
-                    "E-mail",
-                    "mail",
-                    d.email_sent ? "small orange" : "small",
-                    'data-id="' +
-                      d.id +
-                      '"' +
-                      (d.locked
-                        ? ' disabled title="La relecture est terminée"'
-                        : d.email_sent
-                          ? ' title="Un e-mail a déjà été envoyé"'
-                          : ""),
-                  )
-                : "") +
               (isAdmin()
                 ? btn(
                     "doc-edit",
@@ -890,7 +883,7 @@ async function projectMailModal() {
   );
   if (state.project?.id !== project.id || state.view !== "project") return;
   modal(
-    "Envois d’e-mails",
+    "Historique des e-mails",
     '<div id="notificationHistory">' +
       notificationHTML(notifications) +
       "</div>",
@@ -904,6 +897,7 @@ async function refreshProjectMail() {
     "/projects/" + state.project.id + "/notifications",
   );
   if (!dialog.open || panel !== $("#notificationHistory")) return;
+  updateCommunicationBar(state.project.id, notifications);
   const html = notificationHTML(notifications);
   if (panel.innerHTML !== html) panel.innerHTML = html;
 }

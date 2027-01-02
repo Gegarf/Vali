@@ -211,9 +211,14 @@ async function emailTemplatesModal() {
   );
 }
 
-async function notifyModal(id: number) {
+async function notifyModal(
+  id: number,
+  kind?: "document" | "reminder",
+  onSent?: () => void | Promise<void>,
+) {
   const token = state.navigationToken;
   const endpoint = "/documents/" + id + "/email-preview";
+  const initialEndpoint = endpoint + (kind ? "?kind=" + kind : "");
   type MailPreview = {
     subject: string;
     body: string;
@@ -221,7 +226,7 @@ async function notifyModal(id: number) {
     email: string;
     smtp_configured: boolean;
   };
-  const initial = await api<MailPreview>(endpoint);
+  const initial = await api<MailPreview>(initialEndpoint);
   if (token !== state.navigationToken) return;
   const previewHTML = (mail: MailPreview) =>
     "<strong>" +
@@ -230,7 +235,9 @@ async function notifyModal(id: number) {
     es(mail.body) +
     "</p>";
   modal(
-    "Envoyer un e-mail au client",
+    kind === "reminder"
+      ? "Relancer le client"
+      : "Envoyer un e-mail au client",
     form(
       "<p>Destinataire : <strong>" +
         es(initial.email) +
@@ -249,6 +256,7 @@ async function notifyModal(id: number) {
       });
       dialog.close();
       toast("E-mail mis en file d’envoi.");
+      if (onSent) await onSent();
     },
   );
   const select = dialog.querySelector<HTMLSelectElement>(
