@@ -3,6 +3,10 @@
 ## Non publié
 
 - Extraction du chargement et du rendu PDF.js dans un module dédié.
+- Identité du portail déplacée dans l’en-tête global et actions administrateur regroupées dans le menu utilisateur.
+- Filtres de projets intégrés à la navigation latérale et cinq accès rapides mémorisés localement.
+- Présentation modernisée des états d’accès client, de la copie du lien et des confirmations de partage.
+- Envoi d’e-mails et relances centralisés sur la fiche projet, avec historique et indicateurs de dernier envoi.
 
 ## 1.1.1 — Statut de fin de relecture
 
