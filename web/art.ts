@@ -515,13 +515,20 @@ function hashIndex(id: number): number {
 
 const STORE_KEY = "vali-project-art";
 
+// Cache en mémoire : overrides() est appelé pour chaque carte projet.
+let overridesCache: Record<string, number> | null = null;
+
 function overrides(): Record<string, number> {
   if (typeof localStorage === "undefined") return {};
+  if (overridesCache) return overridesCache;
+  let parsed: Record<string, number> = {};
   try {
-    return JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+    parsed = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
   } catch {
-    return {};
+    parsed = {};
   }
+  overridesCache = parsed;
+  return parsed;
 }
 
 function projectArtIndex(id: number): number {
@@ -533,10 +540,11 @@ function projectArtIndex(id: number): number {
 
 export function setProjectArt(id: number, index: number | null) {
   if (typeof localStorage === "undefined") return;
-  const all = overrides();
+  const all = { ...overrides() };
   if (index === null) delete all[String(id)];
   else all[String(id)] = index;
   localStorage.setItem(STORE_KEY, JSON.stringify(all));
+  overridesCache = all;
 }
 
 export function projectArt(id: number, variant: ArtVariant): string {

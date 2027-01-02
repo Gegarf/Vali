@@ -574,11 +574,10 @@ function clearComposer() {
   composerOpen = false;
 }
 
+const narrowComposer = matchMedia("(max-width: 560px)");
+
 function compactComposerOnMobile() {
-  return (
-    !!$(".comment-pane.compact-review") &&
-    matchMedia("(max-width: 560px)").matches
-  );
+  return !!$(".comment-pane.compact-review") && narrowComposer.matches;
 }
 
 function openComposer() {
@@ -1060,7 +1059,10 @@ function decisionModal() {
 }
 
 async function documentEdit(id: number) {
+  const navigation = state.navigationToken;
   const d = await api<Doc>("/documents/" + id);
+  // Une navigation pendant la requête rend la réponse obsolète.
+  if (navigation !== state.navigationToken) return;
   state.doc = d;
   modal(
     "Paramètres du document",

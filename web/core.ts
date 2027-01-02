@@ -64,8 +64,15 @@ function endSession(returnHome = false) {
   sessionEnded();
 }
 
+let previewSearch: string | null = null;
+let previewID = 0;
 function previewProject() {
-  return Number(new URLSearchParams(location.search).get("preview")) || 0;
+  // Mémoïsé sur location.search : lu par isAdmin() à chaque rendu.
+  if (location.search !== previewSearch) {
+    previewSearch = location.search;
+    previewID = Number(new URLSearchParams(previewSearch).get("preview")) || 0;
+  }
+  return previewID;
 }
 
 function previewing() {
@@ -675,8 +682,10 @@ function updateProjectNavigation(filter = "") {
 async function refreshNavigation() {
   const nav = $("#projectNav");
   if (!nav || state.view === "dashboard") return;
+  const token = state.navigationToken;
   const projects = await api<ProjectSummary[]>("/projects");
-  if (!nav.isConnected) return;
+  // Une navigation pendant la requête rend la réponse obsolète.
+  if (token !== state.navigationToken || !nav.isConnected) return;
   state.projects = projects;
   updateProjectNavigation();
   renderRecentProjects();

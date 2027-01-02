@@ -273,7 +273,9 @@ async function refreshProjectView() {
       return;
     if (JSON.stringify(project) === JSON.stringify(previous)) return;
     state.project = project;
-    renderProject();
+    // La barre de communication a déjà été rafraîchie par le cycle
+    // de refresh() qui appelle refreshProjectView.
+    renderProject(false);
   }
 }
 
@@ -390,7 +392,7 @@ async function openProject(id: number) {
   renderProject();
 }
 
-function renderProject() {
+function renderProject(refreshBar = true) {
   const p = state.project!,
     admin = isAdmin(),
     phases = p.phases;
@@ -445,7 +447,7 @@ function renderProject() {
       "</strong>",
     "project",
   );
-  if (admin) void refreshCommunicationBar(p.id);
+  if (admin && refreshBar) void refreshCommunicationBar(p.id);
   for (const { id } of phases) {
     const toggle = $("#phase-toggle-" + id);
     const documents = $("#phase-documents-" + id);
