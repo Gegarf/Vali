@@ -288,6 +288,15 @@ try {
   await a.locator("input[name=password]").fill(adminPassword);
   await a.getByRole("button", { name: "Accéder" }).click();
   await a.getByRole("heading", { name: "Vos projets" }).waitFor();
+  const projectsContentWidth = await a.locator("#projectsList").evaluate(
+    (element) => element.getBoundingClientRect().width,
+  );
+  const dashboardProject = a.locator('.proj[data-id="' + p.id + '"]');
+  assert.equal(
+    await dashboardProject.locator(".proj-body > p.muted").count(),
+    0,
+    "L’e-mail ne doit plus apparaître sous le nom du projet",
+  );
   const adminStorage = await a.context().storageState();
   for (const width of [320, 390, 1440])
     await checkFeedback(width, adminStorage);
@@ -317,6 +326,13 @@ try {
   await a
     .getByRole("heading", { name: "Projet navigateur", exact: true })
     .waitFor();
+  const pdfContentWidth = await a.locator(".phase-grid").evaluate(
+    (element) => element.getBoundingClientRect().width,
+  );
+  assert.ok(
+    Math.abs(projectsContentWidth - pdfContentWidth) < 1,
+    `La liste des projets doit avoir la largeur de la liste des PDF (${projectsContentWidth} contre ${pdfContentWidth})`,
+  );
   const quickLinks = a.locator("#recentList button");
   await quickLinks.first().waitFor();
   assert.equal(await quickLinks.first().getAttribute("aria-current"), "page");
@@ -1653,7 +1669,10 @@ try {
     .filter({ hasText: "Portail de relecture" })
     .waitFor();
   const headerBrand = await a.locator(".topbar .brand").boundingBox();
-  assert.ok(headerBrand && Math.abs(headerBrand.x) < 1, "L’en-tête doit toucher le bord gauche");
+  assert.ok(
+    headerBrand && headerBrand.x >= 14,
+    "L’en-tête doit conserver un retrait gauche",
+  );
   await c.reload();
   await c.locator("canvas.page-canvas").waitFor();
   if (

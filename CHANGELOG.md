@@ -9,7 +9,8 @@
 - Envoi d’e-mails et relances centralisés sur la fiche projet, avec historique et indicateurs de dernier envoi.
 - Lien client créé automatiquement avec chaque projet ; les états « Pas encore partagé », « Accès actif » et « Accès coupé » sont désormais distincts.
 - La coupure puis le rétablissement de l’accès réutilisent la même URL ; seule la régénération du lien ou le changement d’e-mail du client révoquent définitivement les anciens liens. Migration SQLite 002.
-- L’export du projet est disponible dans ses paramètres et l’en-tête administrateur occupe toute la largeur, jusqu’au bord gauche de l’écran.
+- L’export du projet est disponible dans ses paramètres et l’en-tête administrateur occupe toute la largeur avec un retrait gauche responsive.
+- La liste des projets utilise toute la largeur disponible, sans e-mail redondant sous le nom de chaque projet.
 
 ## 1.1.1 — Statut de fin de relecture
 

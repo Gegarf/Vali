@@ -256,9 +256,7 @@ function renderProjects(q = "") {
                 count(pending, "retour client", "retours clients") +
                 "</span>"
               : "") +
-            '</div><p class="muted">' +
-            es(p.email) +
-            '</p><div class="proj-stats"><span>' +
+            '</div><div class="proj-stats"><span>' +
             count(p.phases, "phase") +
             "</span><span>" +
             count(p.documents, "PDF", "PDF") +
