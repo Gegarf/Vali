@@ -472,7 +472,9 @@ dialog.preview-dialog[open]{display:flex;flex-direction:column}
 .shell:has(#studioSidebar) header .brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #sidebarToggle{display:flex;flex:none;background:none;border:0;color:var(--muted);padding:9px}
 #sidebarToggle:hover{background:var(--paper);color:var(--green)}
-#recentToggle,.btn.studio-mobile-toggle{display:none}
+#recentToggle{display:none}
+.studio-sandwich,.studio-mobile-actions{display:none}
+.viewer-documents-toggle>span:last-child{display:none}
 #recentList{color:var(--muted);font-size:13px}
 #recentList:popover-open{position:fixed;inset:auto auto auto calc(var(--rail-width) + 6px);margin:0;width:235px;max-height:calc(100dvh - 16px);padding:8px;border:1px solid var(--line);box-shadow:0 6px 24px #29292118}
 @media(width > 820px){
@@ -508,13 +510,29 @@ dialog.preview-dialog[open]{display:flex;flex-direction:column}
   .studio-viewer .documents-open .viewer-side{display:block;position:absolute;inset:0 auto 0 0;width:min(280px,85vw);z-index:30;box-shadow:8px 0 24px #02020224}
 }
 @media(max-width:820px){
+  .shell:has(#studioSidebar){grid-template-columns:minmax(0,1fr)}
+  .studio-shell:has(#studioSidebar) .studio-sandwich{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;margin-right:10px;padding:10px}
+  .studio-shell:has(#studioSidebar) .topbar .user-menu{display:none}
+  .studio-shell:has(#studioSidebar) .topbar-leading{padding-right:14px}
+  #studioSidebar:not(:popover-open){display:none}
+  #studioSidebar:popover-open{position:fixed;inset:0 auto 0 0;margin:0;width:min(320px,85vw);max-width:85vw;height:100dvh;max-height:100dvh;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px;padding:20px 14px;overflow-y:auto;background:#fff;color:var(--ink);border:0;border-right:1px solid var(--line);box-shadow:8px 0 24px #02020224}
   #studioSidebar .sidebar-head,.studio-viewer .viewer-title{display:none}
+  #studioSidebar .side-label{display:block;margin:5px 12px 9px}
+  #studioSidebar #projectNav{display:flex;flex-direction:column;flex-wrap:nowrap;gap:4px;width:100%}
+  #studioSidebar #projectNav>.nav-btn,#studioSidebar #recentList .nav-btn{flex:none;flex-wrap:nowrap;width:100%;max-width:none;min-height:44px;padding:10px 12px;justify-content:flex-start;gap:11px}
+  #studioSidebar #projectNav>.nav-btn .nav-label{display:inline;order:0;width:auto;text-align:left;font-size:12px;letter-spacing:.09em;text-transform:none}
+  #studioSidebar #projectNav small{margin-left:auto}
+  #studioSidebar #recentProjects{width:100%;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+  #studioSidebar #recentList{display:flex;flex-direction:column;gap:4px;width:100%;overflow:visible}
+  #studioSidebar #recentList .nav-btn span:last-child{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #studioSidebar .studio-mobile-actions{display:flex;flex-direction:column;gap:4px;margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
+  #studioSidebar .studio-mobile-actions .btn{justify-content:flex-start;min-height:44px;padding:10px 12px;border:0;background:transparent;color:var(--ink);white-space:normal;text-align:left}
+  #studioSidebar .studio-mobile-actions .btn.danger{color:var(--red)}
   #studioSidebar+.content>.topbar{position:relative}
   .studio-viewer{grid-template-rows:auto minmax(0,1fr);grid-template-areas:"topbar" "main"}
   .studio-viewer .topbar-leading>.crumb{display:flex;gap:2px;margin-left:auto;border:0;padding:0;flex:none}
-  .btn.studio-mobile-toggle{display:inline-flex}
-  .studio-viewer #studioSidebar:not(:popover-open){display:none}
-  .studio-viewer #studioSidebar:popover-open{position:fixed;inset:60px 8px auto;margin:0;height:auto;max-height:calc(100dvh - 72px);width:auto;border:1px solid var(--line);padding:10px;box-shadow:0 6px 24px #29292118;overflow:auto}
+  .studio-shell:has(#studioSidebar) .viewer-documents-toggle>span:last-child{display:inline}
+  .studio-shell:has(#studioSidebar) .viewer-documents-toggle{min-width:44px;min-height:44px}
 }
 
 /* Le client utilise le même en-tête, sans colonne de navigation latérale. */

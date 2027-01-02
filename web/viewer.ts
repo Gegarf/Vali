@@ -117,6 +117,7 @@ async function openDoc(id: number, knownProject?: Project) {
       : await api<Project>("/projects/" + doc.project_id);
   if (navigation !== state.navigationToken) return;
   closePDF();
+  if (isAdmin() && window.innerWidth <= 820) setDocumentSidebar(false);
   const token = state.renderToken;
   state.doc = doc;
   state.project = project;
@@ -199,14 +200,9 @@ function viewerNavigation() {
     ? "Masquer les documents"
     : "Afficher les documents";
   return (
-    (isAdmin()
-      ? '<button class="btn icon studio-mobile-toggle" aria-label="Menu des projets" popovertarget="studioSidebar">' +
-        icon("panel") +
-        "</button>"
-      : "") +
     btn(
       "toggle-documents",
-      "",
+      isAdmin() ? "Documents" : "",
       "folder",
       "icon viewer-documents-toggle",
       'title="' +

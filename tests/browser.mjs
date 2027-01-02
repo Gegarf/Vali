@@ -318,6 +318,15 @@ try {
   );
   const sidebar = a.locator("#studioSidebar");
   const sidebarToggle = a.locator("#sidebarToggle");
+  const sandwich = a.locator(".studio-sandwich");
+  const mobileAction = (name) =>
+    a
+      .locator("#studioSidebar .studio-mobile-actions")
+      .getByRole("button", { name, exact: true });
+  const openMobileDrawer = async () => {
+    await sandwich.click();
+    await sidebar.waitFor({ state: "visible" });
+  };
   const checkSidebar = async (collapsed) => {
     await a.waitForFunction(
       (compact) =>
@@ -366,7 +375,19 @@ try {
   await checkSidebar(true);
   await a.setViewportSize({ width: 390, height: 700 });
   await sidebarToggle.waitFor({ state: "hidden" });
-  await sidebar.locator(".nav-label").first().waitFor();
+  await sandwich.waitFor({ state: "visible" });
+  assert.equal(await a.locator(".topbar .user-menu").isVisible(), false);
+  assert.equal(await sidebar.isVisible(), false);
+  await openMobileDrawer();
+  assert.equal(await sidebar.locator(".nav-label").first().isVisible(), true);
+  const drawerTargets = await sidebar.locator("button").evaluateAll((buttons) =>
+    buttons
+      .filter((button) => button.getClientRects().length)
+      .map((button) => button.getBoundingClientRect().height),
+  );
+  assert.ok(drawerTargets.every((height) => height >= 44));
+  await a.keyboard.press("Escape");
+  await sidebar.waitFor({ state: "hidden" });
   await a.setViewportSize({ width: 1440, height: 950 });
   await checkSidebar(true);
   await sidebarToggle.click();
@@ -673,8 +694,20 @@ try {
   await a.locator("canvas.page-canvas").waitFor();
   assert.equal(a.url(), documentURL);
   assert.deepEqual(await barPositions(), viewerMobileBar);
-  await a.getByRole("button", { name: "Menu des projets" }).click();
-  await sidebar.locator(".nav-label").first().waitFor();
+  assert.equal(
+    await a.getByRole("button", { name: "Menu des projets" }).count(),
+    0,
+  );
+  const mobileDocuments = a.locator(".viewer-documents-toggle");
+  assert.equal(
+    await mobileDocuments.getByText("Documents", { exact: true }).isVisible(),
+    true,
+  );
+  assert.ok((await mobileDocuments.boundingBox()).height >= 44);
+  await openMobileDrawer();
+  await a.locator(".comment-head").click({ position: { x: 380, y: 10 } });
+  await sidebar.waitFor({ state: "hidden" });
+  await openMobileDrawer();
   await a.keyboard.press("Escape");
   await sidebar.waitFor({ state: "hidden" });
   const commenter = a.getByRole("button", { name: "Commenter", exact: true });
@@ -774,6 +807,13 @@ try {
   await a.goForward();
   await waitForDocument("Détail B");
   assert.equal(a.url(), nextDocumentURL);
+  await mobileDocuments.click();
+  await a.locator(".viewer-side").waitFor({ state: "visible" });
+  await a.locator(".viewer-doc").filter({ hasText: "Détail A" }).click();
+  await waitForDocument("Détail A");
+  await a.locator("canvas.page-canvas").waitFor();
+  assert.equal(await a.locator(".viewer-side").isVisible(), false);
+  assert.equal(await mobileDocuments.getAttribute("aria-expanded"), "false");
   await a.locator(".viewer-breadcrumb-project").click();
   await a.setViewportSize({ width: 1440, height: 950 });
   await a.getByRole("button", { name: "Aperçu client", exact: true }).click();
@@ -824,6 +864,14 @@ try {
   );
   await previewDetail.click();
   await preview.locator("canvas.page-canvas").waitFor();
+  assert.equal(await preview.locator(".studio-sandwich").count(), 0);
+  assert.equal(
+    await preview
+      .locator(".viewer-documents-toggle")
+      .getByText("Documents", { exact: true })
+      .count(),
+    0,
+  );
   if (
     (await preview.locator("#commentBody").count()) ||
     (await preview.locator(".compact-review").count()) ||
@@ -1828,9 +1876,10 @@ try {
     }
   };
   await assertMobileWidth();
-  await menu.click();
-  await about.click();
+  await openMobileDrawer();
+  await mobileAction("À propos de Vali").click();
   await a.getByRole("progressbar", { name: /Part du volume/ }).waitFor();
+  assert.equal(await sidebar.isVisible(), false);
   await assertMobileWidth();
   assert.ok(
     (await storageCard.boundingBox()).y > (await versionCard.boundingBox()).y,
@@ -1839,10 +1888,10 @@ try {
     (await storageCard.boundingBox()).width,
     (await versionCard.boundingBox()).width,
   );
-  await menu.click();
-  await actions
-    .getByRole("button", { name: "Paramètres", exact: true })
-    .click();
+  await openMobileDrawer();
+  await mobileAction("Paramètres").click();
+  await a.getByRole("heading", { name: "Compte administrateur", exact: true }).waitFor();
+  assert.equal(await sidebar.isVisible(), false);
   for (const name of [
     "Importer une archive",
     "Configurer SMTP",

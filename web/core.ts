@@ -91,6 +91,7 @@ const es = (s: unknown) =>
 const paths = {
   panel:
     '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m7-11-3 3 3 3"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   recent: '<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
   folder:
@@ -538,7 +539,9 @@ function syncSidebar() {
   toggle.setAttribute("aria-label", toggle.title);
   toggle.setAttribute("aria-expanded", String(!compact));
   $("#recentList").popover = compact ? "auto" : null;
-  sidebar.popover = !desktop.matches && state.view === "viewer" ? "auto" : null;
+  sidebar.popover = !desktop.matches ? "auto" : null;
+  const sandwich = $(".studio-sandwich");
+  sandwich?.setAttribute("aria-expanded", String(sidebar.matches(":popover-open")));
 }
 
 desktop.addEventListener("change", syncSidebar);
@@ -567,19 +570,40 @@ function bindSidebar() {
     $("#recentList").style.top =
       Math.max(8, Math.min(top, innerHeight - 250)) + "px";
   };
-  $("#projectNav").onclick = (event) => {
+  $("#studioSidebar").addEventListener("click", (event) => {
     if ((event.target as Element).closest("[data-action]"))
       $("#studioSidebar:popover-open, #recentList:popover-open")?.hidePopover();
-  };
+  });
+  $("#studioSidebar").addEventListener("toggle", () => {
+    $(".studio-sandwich")?.setAttribute(
+      "aria-expanded",
+      String($("#studioSidebar").matches(":popover-open")),
+    );
+  });
   if (state.view !== "dashboard") void refreshNavigation().catch(() => {});
 }
 
+function accountActions() {
+  const admin = isAdmin();
+  const preview = previewing();
+  const logoutAction = preview ? "leave-preview" : "logout";
+  const logoutLabel = preview ? "Quitter l’aperçu" : "Se déconnecter";
+  return (
+    (admin
+      ? btn("settings", "Paramètres", "settings", "", state.view === "settings" ? 'aria-current="page"' : "") +
+        btn("about", "À propos de Vali", "info", "", state.view === "about" ? 'aria-current="page"' : "")
+      : btn("client-home", preview ? "Retour au projet" : "Mon projet", "folder")) +
+    btn(logoutAction, logoutLabel, "logout", "danger")
+  );
+}
+
 function studioSidebar() {
-  return `<aside class="sidebar" id="studioSidebar">
+  return `<aside class="sidebar" id="studioSidebar" aria-label="Menu du studio">
     <div class="sidebar-head"><div class="side-label">PROJETS</div>
       <button id="sidebarToggle" aria-controls="projectNav">${icon("panel")}</button>
     </div>
     ${projectNavigation()}
+    <div class="studio-mobile-actions">${accountActions()}</div>
   </aside>`;
 }
 
@@ -632,19 +656,13 @@ function userMenu() {
   const name = preview
     ? state.project?.email || state.auth?.name
     : state.auth?.name;
-  const logoutAction = preview ? "leave-preview" : "logout";
-  const logoutLabel = preview ? "Quitter l’aperçu" : "Se déconnecter";
   return `<div class="user-menu">
     <button class="user-toggle" aria-label="${admin ? "Menu administrateur" : "Menu client"}" aria-controls="userActions" aria-expanded="false">
       <span class="avatar">${icon("user")}</span>${icon("chevron")}
     </button>
     <div id="userActions" hidden>
       <strong>${admin ? "Administrateur" : es(name || "Accès client")}</strong>
-      ${admin
-        ? btn("settings", "Paramètres", "settings", "", state.view === "settings" ? 'aria-current="page"' : "") +
-          btn("about", "À propos de Vali", "info", "", state.view === "about" ? 'aria-current="page"' : "")
-        : btn("client-home", preview ? "Retour au projet" : "Mon projet", "folder")}
-      ${btn(logoutAction, logoutLabel, "logout", "danger")}
+      ${accountActions()}
     </div>
   </div>`;
 }
@@ -664,6 +682,11 @@ function shell(content: string, crumb = "", view = "dashboard") {
     '<div class="content"><header class="topbar"' +
     (reader ? ' id="viewerHead"' : "") +
     '><div class="topbar-leading">' +
+    (admin
+      ? '<button type="button" class="btn icon studio-sandwich" popovertarget="studioSidebar" aria-controls="studioSidebar" aria-expanded="false" aria-label="Menu du studio" title="Menu du studio">' +
+        icon("menu") +
+        "</button>"
+      : "") +
     brand(true, true) +
     '<div class="crumb">' +
     crumb +
