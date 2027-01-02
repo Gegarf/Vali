@@ -28,7 +28,7 @@ function communicationBar(project: Project) {
     '<small id="communicationLastReminder" hidden></small></div>' +
     '<div class="communication-actions">' +
     btn("communication-send", "Envoyer un e-mail", "mail", "small primary") +
-    btn("communication-remind", "Relancer", "bell", "small") +
+    btn("communication-remind", "Relancer", "bell", "small communication-remind") +
     '<button type="button" class="btn small communication-history" data-action="project-mail">' +
     icon("clock") +
     "<span>Historique</span>" +
