@@ -121,18 +121,18 @@ async function checkFeedback(width, storageState) {
     );
     const toast = page.locator("#toast");
     const close = toast.getByRole("button", { name: "Fermer le message" });
-    const card = page.locator(`.proj[data-id="${p.id}"]`);
+    const row = page.locator(`.proj-row[data-id="${p.id}"]`);
     const projectAPI = `${BASE}/api/projects/${p.id}`;
     let projectError = "Projet indisponible.";
     await page.route(projectAPI, (route) =>
       route.fulfill({ status: 500, json: { error: projectError } }),
     );
-    await card.waitFor();
-    const box = await card.boundingBox();
+    await row.waitFor();
+    const box = await row.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     assert.equal(
-      await card.evaluate((el) => getComputedStyle(el).filter),
+      await row.evaluate((el) => getComputedStyle(el).filter),
       "brightness(0.93)",
     );
     await page.mouse.up();
@@ -143,7 +143,7 @@ async function checkFeedback(width, storageState) {
     );
     if (hasTouch)
       assert.equal(
-        await card.evaluate((el) => getComputedStyle(el).transform),
+        await row.evaluate((el) => getComputedStyle(el).transform),
         "none",
       );
     await page.clock.runFor(7999);
@@ -153,7 +153,7 @@ async function checkFeedback(width, storageState) {
 
     projectError =
       "Le projet n’a pas pu être ouvert. Le serveur est temporairement indisponible. Veuillez attendre quelques instants avant d’essayer de nouveau.";
-    await card.click({ force: true });
+    await row.click({ force: true });
     await toast.getByText(projectError, { exact: true }).waitFor();
     await page.clock.runFor(8000);
     assert.ok(await toast.isVisible());
@@ -164,7 +164,7 @@ async function checkFeedback(width, storageState) {
     assert.ok(!(await toast.isVisible()));
 
     await page.unroute(projectAPI);
-    await card.click({ force: true });
+    await row.click({ force: true });
     await page
       .getByRole("button", { name: "Accès actif", exact: true })
       .click({ force: true });
@@ -306,11 +306,7 @@ try {
   const projectsContentWidth = await a.locator("#projectsList").evaluate(
     (element) => element.getBoundingClientRect().width,
   );
-  const projectColumns = await a.locator(".cards").evaluate(
-    (element) => getComputedStyle(element).gridTemplateColumns.split(" ").length,
-  );
-  assert.ok(projectColumns > 1, "Les projets doivent être affichés en cartes");
-  const dashboardProject = a.locator('.proj[data-id="' + p.id + '"]');
+  const dashboardProject = a.locator('.proj-row[data-id="' + p.id + '"]');
   const avatar = a.locator(".topbar .user-toggle .avatar");
   assert.equal(await avatar.textContent(), "OI");
   assert.deepEqual(
@@ -331,33 +327,27 @@ try {
       color: "rgb(255, 255, 255)",
     },
   );
-  const cardArt = await dashboardProject
-    .locator(".proj-visual .proj-art svg")
-    .innerHTML();
-  assert.ok(cardArt.includes("<rect"), "La carte projet affiche une illustration");
+  const rowArt = await dashboardProject.locator(".proj-art svg").innerHTML();
+  assert.ok(rowArt.includes("<rect"), "La ligne projet affiche une illustration");
   for (const svg of await a.locator("#projectsList .proj-art svg").all()) {
     const html = await svg.innerHTML();
     assert.ok(
       html.includes("<") && !html.includes("undefined"),
-      "Chaque carte projet affiche une illustration valide",
+      "Chaque ligne projet affiche une illustration valide",
     );
   }
   assert.equal(
-    await dashboardProject.locator(".proj-stats .access-badge").count(),
-    1,
-  );
-  assert.equal(
-    await dashboardProject.locator(".proj-visual .geometry").count(),
+    await dashboardProject.locator(".proj-row-access .access-badge").count(),
     1,
   );
   assert.equal(
     await dashboardProject
-      .locator(".proj-body h3")
+      .locator(".proj-row-name strong")
       .evaluate((element) => getComputedStyle(element).overflowWrap),
     "anywhere",
   );
   assert.equal(
-    await dashboardProject.locator(".proj-body > p.muted").count(),
+    await dashboardProject.locator("p.muted").count(),
     0,
     "L’e-mail ne doit plus apparaître sous le nom du projet",
   );
@@ -450,7 +440,7 @@ try {
     await quickLinks.first().locator(".proj-art svg").count(),
     1,
   );
-  // Aucun rappel d'accès dans l'accès rapide : le badge reste sur les cartes.
+  // Aucun rappel d'accès dans l'accès rapide : le badge reste sur les lignes des projets.
   assert.equal(
     await quickLinks.first().locator(".access-badge").count(),
     0,
@@ -503,7 +493,7 @@ try {
   await a.setViewportSize({ width: 1440, height: 950 });
   if (await a.locator("dialog[open]").count())
     throw Error("Le lien s’affiche à la création du projet");
-  // Illustrations : même visuel dans toutes les vues, choix persistant.
+  // Illustrations : même visuel dans toutes les vues, dérivé de l'identifiant.
   const headArt = await a.locator(".proj-head-main .proj-art svg").innerHTML();
   assert.equal(
     headArt,
@@ -512,34 +502,15 @@ try {
       .innerHTML(),
     "L'en-tête et l'accès rapide partagent la même illustration",
   );
-  await a.locator('[data-action="project-edit"]').click();
-  await a.getByRole("heading", { name: "Paramètres du projet" }).waitFor();
-  assert.equal(await a.locator(".art-picker .art-option").count(), 17);
-  const currentArt = Number(
-    await a.locator(".art-picker").getAttribute("data-current"),
-  );
-  await a.locator(".art-options .art-option").nth((currentArt + 1) % 16).click();
-  await a.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await a.getByText("Projet mis à jour.", { exact: true }).waitFor();
-  const chosenArt = await a
-    .locator(".proj-head-main .proj-art svg")
-    .innerHTML();
-  assert.notEqual(chosenArt, headArt);
-  await a.reload();
-  await a.locator(".proj-head-main .proj-art svg").waitFor();
-  assert.equal(
-    await a.locator(".proj-head-main .proj-art svg").innerHTML(),
-    chosenArt,
-    "Le choix d'illustration persiste après actualisation",
-  );
-  await a.locator('[data-action="project-edit"]').click();
-  await a.locator(".art-auto input").check();
-  await a.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await a.getByText("Projet mis à jour.", { exact: true }).waitFor();
-  assert.equal(
-    await a.locator(".proj-head-main .proj-art svg").innerHTML(),
-    headArt,
-    "Le mode automatique retrouve l'illustration d'origine",
+  assert.deepEqual(
+    await a
+      .locator(".proj-head-main .proj-art")
+      .evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return [box.width, box.height];
+      }),
+    [82, 60],
+    "L'en-tête utilise la même taille d'illustration que la liste des projets",
   );
   await a.getByRole("button", { name: "Accès actif", exact: true }).click();
   await a.getByRole("heading", { name: "Accès client" }).waitFor();
@@ -1065,7 +1036,7 @@ try {
     await category(key).click();
     assert.deepEqual(
       await a
-        .locator(".proj")
+        .locator(".proj-row")
         .evaluateAll((items) => items.map((item) => Number(item.dataset.id))),
       expected.map((project) => project.id),
     );
@@ -1075,36 +1046,15 @@ try {
     );
   }
   await category("all").click();
-  assert.equal(
-    await a
-      .locator(".proj")
-      .filter({ hasText: "Projet navigateur" })
-      .locator(".proj-visual .proj-art svg")
-      .innerHTML(),
-    quickArt,
-    "La carte et l'accès rapide partagent la même illustration",
-  );
-  // Bascule grille / liste des projets.
-  await a.locator(".view-toggle").click();
-  await a.locator(".proj-row").first().waitFor();
-  assert.equal(await a.locator(".cards").count(), 0);
   const row = a.locator(".proj-row").filter({ hasText: "Projet navigateur" });
   assert.equal(await row.locator(".access-badge").count(), 1);
   assert.match(await row.locator(".proj-row-info").textContent(), /phase/);
-  const rowArt = await row.locator(".proj-art svg").innerHTML();
-  await a.locator(".view-toggle").click();
-  await a.locator(".cards").waitFor();
-  assert.equal(await a.locator(".proj-row").count(), 0);
   assert.equal(
-    await a
-      .locator(".proj")
-      .filter({ hasText: "Projet navigateur" })
-      .locator(".proj-art svg")
-      .innerHTML(),
-    rowArt,
-    "La liste et la grille partagent la même illustration",
+    await row.locator(".proj-art svg").innerHTML(),
+    quickArt,
+    "La liste et l'accès rapide partagent la même illustration",
   );
-  await a.locator(".proj").filter({ hasText: "Projet navigateur" }).click();
+  await row.click();
   await a.locator(".doc-row").filter({ hasText: "Plan UI" }).click();
   await a.locator("#commentBody").waitFor({ state: "hidden" });
   await a.goto(BASE);
@@ -1131,7 +1081,7 @@ try {
     .waitFor();
   await category("all").click();
   await checkSidebar();
-  await a.locator('.proj[data-id="' + p.id + '"]').click();
+  await a.locator('.proj-row[data-id="' + p.id + '"]').click();
   await a.locator(".phase-grid").waitFor();
   await checkSidebar();
   await a.locator('#recentList [aria-current="page"]').waitFor();
@@ -1701,7 +1651,7 @@ try {
     .getByRole("button", { name: "1 retour client", exact: true })
     .waitFor();
   await a.goto(BASE);
-  await a.locator('.proj[data-id="' + p.id + '"]').click();
+  await a.locator('.proj-row[data-id="' + p.id + '"]').click();
   const target = a.locator(".doc-row").filter({ hasText: "Plans à réviser" });
   await checkReviewPill(target, "Retour client", reviewPillStyles.action);
   const submittedPhase = a.locator(".phase").filter({ has: target });
@@ -2063,7 +2013,7 @@ try {
   )
     throw Error("Nom client non personnalisé");
   await category("all").click();
-  await a.locator(".proj").filter({ hasText: "Projet navigateur" }).click();
+  await a.locator(".proj-row").filter({ hasText: "Projet navigateur" }).click();
   await a
     .locator(".doc-row")
     .filter({ hasText: "Plan UI" })
@@ -2099,7 +2049,7 @@ try {
   await a.locator("dialog input[name=confirmation]").fill("SUPPRIMER");
   await a.getByRole("button", { name: "Supprimer définitivement" }).click();
   await a.getByRole("heading", { name: "Vos projets" }).waitFor();
-  if (await a.locator(".proj").filter({ hasText: "Projet navigateur" }).count())
+  if (await a.locator(".proj-row").filter({ hasText: "Projet navigateur" }).count())
     throw Error("Le projet supprimé reste visible");
   await menu.click();
   assert.equal(

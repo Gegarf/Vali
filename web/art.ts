@@ -4,8 +4,7 @@
 // angles arrondis sont proportionnels via les classes .proj-art-* (style.css).
 //
 // L'illustration d'un projet dérive de son identifiant permanent (stable dans
-// toutes les vues et après actualisation) ; un choix manuel est mémorisé dans
-// le navigateur (localStorage), le backend et SQLite restant inchangés.
+// toutes les vues et après actualisation).
 
 const P = {
   terracotta: "#C4704F",
@@ -448,25 +447,6 @@ const salleAManger =
   rect(8, 43, 14, 15, P.boisFonce, 2) +
   circle(15, 36, 2.5, P.ecru);
 
-const ART_NAMES = [
-  "Salon",
-  "Cuisine",
-  "Chambre",
-  "Salle de bains",
-  "Cabinet médical",
-  "Salle d'attente",
-  "Accueil médical",
-  "Boutique de vêtements",
-  "Magasin d'optique",
-  "Showroom",
-  "Restaurant",
-  "Café",
-  "Bar",
-  "Bureau contemporain",
-  "Hall d'accueil",
-  "Salle à manger",
-] as const;
-
 const ART = [
   salon,
   cuisine,
@@ -486,7 +466,7 @@ const ART = [
   salleAManger,
 ];
 
-type ArtVariant = "grid" | "row" | "quick" | "head" | "pick";
+type ArtVariant = "row" | "quick";
 
 function svgAt(index: number): string {
   return (
@@ -513,60 +493,6 @@ function hashIndex(id: number): number {
   return (h >>> 0) % ART.length;
 }
 
-const STORE_KEY = "vali-project-art";
-
-// Cache en mémoire : overrides() est appelé pour chaque carte projet.
-let overridesCache: Record<string, number> | null = null;
-
-function overrides(): Record<string, number> {
-  if (typeof localStorage === "undefined") return {};
-  if (overridesCache) return overridesCache;
-  let parsed: Record<string, number> = {};
-  try {
-    parsed = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
-  } catch {
-    parsed = {};
-  }
-  overridesCache = parsed;
-  return parsed;
-}
-
-function projectArtIndex(id: number): number {
-  const choice = overrides()[String(id)];
-  return Number.isInteger(choice) && choice >= 0 && choice < ART.length
-    ? choice
-    : hashIndex(id);
-}
-
-export function setProjectArt(id: number, index: number | null) {
-  if (typeof localStorage === "undefined") return;
-  const all = { ...overrides() };
-  if (index === null) delete all[String(id)];
-  else all[String(id)] = index;
-  localStorage.setItem(STORE_KEY, JSON.stringify(all));
-  overridesCache = all;
-}
-
 export function projectArt(id: number, variant: ArtVariant): string {
-  return artAt(projectArtIndex(id), variant);
-}
-
-// Sélecteur d'illustration pour les paramètres du projet.
-export function artPicker(id: number): string {
-  const current = overrides()[String(id)];
-  const options = ART_NAMES.map(
-    (name, i) =>
-      `<label class="art-option" title="${name}">` +
-      `<input type="radio" name="art" value="${i}" aria-label="${name}"${current === i ? " checked" : ""}>` +
-      artAt(i, "pick") +
-      "</label>",
-  ).join("");
-  return (
-    `<fieldset class="art-picker" data-current="${projectArtIndex(id)}">` +
-    "<legend>Illustration du projet</legend>" +
-    '<label class="art-option art-auto">' +
-    `<input type="radio" name="art" value=""${current === undefined ? " checked" : ""}>` +
-    "<span>Automatique</span></label>" +
-    `<div class="art-options">${options}</div></fieldset>`
-  );
+  return artAt(hashIndex(id), variant);
 }

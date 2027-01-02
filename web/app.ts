@@ -14,7 +14,6 @@ import {
   renderProject,
   reviewAlertsModal,
   shareProject,
-  toggleProjectView,
   uploadModal,
 } from "./projects";
 import {
@@ -285,9 +284,6 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
       break;
     case "dashboard":
       await dashboard(el.dataset.category);
-      break;
-    case "toggle-project-view":
-      toggleProjectView();
       break;
     case "about":
       await aboutModal();

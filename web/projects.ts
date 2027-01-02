@@ -39,7 +39,7 @@ import {
   toast,
 } from "./core";
 import { closePDF } from "./viewer";
-import { artPicker, projectArt, setProjectArt } from "./art";
+import { projectArt } from "./art";
 import {
   communicationBar,
   refreshCommunicationBar,
@@ -152,36 +152,6 @@ function reviewAlertsModal() {
 
 let projectFilter = "all";
 
-const projectViewKey = "vali-project-view";
-let projectView = "grid";
-try {
-  if (localStorage.getItem(projectViewKey) === "list") projectView = "list";
-} catch {
-  // Le mode grille reste le défaut sans stockage local.
-}
-
-function viewToggleLabel() {
-  return projectView === "list" ? "Afficher en grille" : "Afficher en liste";
-}
-
-function syncViewToggle() {
-  const toggle = $(".view-toggle");
-  if (!toggle) return;
-  toggle.innerHTML = icon(projectView === "list" ? "grid" : "list");
-  toggle.title = viewToggleLabel();
-  toggle.setAttribute("aria-label", viewToggleLabel());
-}
-
-function toggleProjectView() {
-  projectView = projectView === "list" ? "grid" : "list";
-  try {
-    localStorage.setItem(projectViewKey, projectView);
-  } catch {
-    // Le choix reste en mémoire sans stockage local.
-  }
-  renderProjects();
-}
-
 async function dashboard(category?: string) {
   if (category && state.view === "dashboard" && $("#projectsList")) {
     projectFilter = category;
@@ -199,15 +169,7 @@ async function dashboard(category?: string) {
     btn("new-project", "Nouveau projet", "plus", "primary") +
     '</div><div class="metrics" id="projectMetrics">' +
     dashboardMetrics() +
-    '</div><div class="section-head"><h2 id="projectsHeading">Tous les projets</h2><div class="row">' +
-    btn(
-      "toggle-project-view",
-      "",
-      projectView === "list" ? "grid" : "list",
-      "icon view-toggle",
-      'title="' + viewToggleLabel() + '" aria-label="' + viewToggleLabel() + '"',
-    ) +
-    '</div></div><div id="projectsList"></div>';
+    '</div><div class="section-head"><h2 id="projectsHeading">Tous les projets</h2></div><div id="projectsList"></div>';
   shell(content, "<strong>Projets</strong>", "dashboard");
   renderProjects();
 }
@@ -283,12 +245,9 @@ function renderProjects() {
   const filter = projectFilter;
   updateProjectNavigation(filter);
   renderRecentProjects();
-  syncViewToggle();
   const projects = filteredProjects(filter);
   $("#projectsList").innerHTML = projects.length
-    ? projectView === "list"
-      ? projectRowsHTML(projects)
-      : projectCardsHTML(projects)
+    ? projectRowsHTML(projects)
     : empty(
         filter !== "all" ? "Aucun résultat" : "Votre premier projet",
         filter !== "all"
@@ -308,35 +267,6 @@ function pendingBadge(p: ProjectSummary) {
         count(pending, "retour client", "retours clients") +
         "</span>"
     : "";
-}
-
-function projectCardsHTML(projects: ProjectSummary[]) {
-  return (
-    '<div class="cards">' +
-    projects
-      .map(
-        (p) =>
-          '<button class="proj" data-action="open-project" data-id="' +
-          p.id +
-          '"><div class="proj-visual">' +
-          projectArt(p.id, "grid") +
-          '<div class="geometry"></div></div><div class="proj-body"><div class="spread"><h3>' +
-          es(p.name) +
-          "</h3>" +
-          pendingBadge(p) +
-          '</div><div class="proj-stats"><span>' +
-          count(p.phases, "phase") +
-          "</span><span>" +
-          count(p.documents, "PDF", "PDF") +
-          "</span><span>" +
-          count(p.comments, "remarque") +
-          "</span>" +
-          accessBadge(p) +
-          "</div></div></button>",
-      )
-      .join("") +
-    "</div>"
-  );
 }
 
 function projectRowsHTML(projects: ProjectSummary[]) {
@@ -399,7 +329,7 @@ function renderProject(refreshBar = true) {
   const docs = phases.reduce((total, f) => total + f.documents.length, 0);
   let content =
     '<div class="page-head"><div class="row proj-head-main">' +
-    projectArt(p.id, "head") +
+    projectArt(p.id, "row") +
     "<div><div class=\"eyebrow\">Projet</div><h1>" +
     es(p.name) +
     "</h1><p>" +
@@ -745,15 +675,12 @@ function projectEdit() {
     form(
       field("name", "Nom du projet", p.name, "required") +
         field("email", "E-mail du client", p.email, 'required type="email"') +
-        artPicker(p.id) +
         '<div class="rule"></div>' +
         exportLink("/projects/" + p.id + "/export", "Exporter le projet") +
         btn("delete-project", "Supprimer le projet", "trash", "danger"),
     ),
     async (f) => {
       const v = Object.fromEntries(f);
-      const art = String(f.get("art") ?? "");
-      delete v.art;
       if (
         String(v.email).trim() !== p.email &&
         !confirm(
@@ -766,7 +693,6 @@ function projectEdit() {
         return;
       }
       await api("/projects/" + p.id, "PATCH", v);
-      setProjectArt(p.id, art === "" ? null : Number(art));
       dialog.close();
       await openProject(p.id);
       toast("Projet mis à jour.");
@@ -1126,6 +1052,5 @@ export {
   renderProject,
   reviewAlertsModal,
   shareProject,
-  toggleProjectView,
   uploadModal,
 };
