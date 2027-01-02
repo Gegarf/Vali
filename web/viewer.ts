@@ -32,6 +32,7 @@ import { openProject, refreshReviewAlerts } from "./projects";
 const pdfTasks = new PdfTasks();
 
 let commentWidth = 340;
+let documentsOpen = false;
 
 try {
   const saved = JSON.parse(localStorage.getItem("vali-display") || "null");
@@ -197,7 +198,23 @@ function viewerSidebar() {
 
 function viewerHead() {
   let d = state.doc!;
+  const documentsLabel = documentsOpen
+    ? "Masquer les documents"
+    : "Afficher les documents";
   return (
+    btn(
+      "toggle-documents",
+      "",
+      "folder",
+      "icon viewer-documents-toggle",
+      'title="' +
+        documentsLabel +
+        '" aria-label="' +
+        documentsLabel +
+        '" aria-controls="viewerDocuments" aria-expanded="' +
+        documentsOpen +
+        '"',
+    ) +
     btn(
       "back-project",
       "",
@@ -214,7 +231,7 @@ function viewerHead() {
     '</h3></div><div class="row">' +
     pill(d.decisions[0]?.status || "review") +
     (previewing() ? '<span class="pill">Aperçu client</span>' : "") +
-    (isAdmin() ? userMenu() : "") +
+    userMenu() +
     "</div>"
   );
 }
@@ -414,11 +431,13 @@ function bindZoomGestures(area: HTMLElement) {
 
 function renderViewer() {
   app.innerHTML =
-    '<div class="viewer"><header id="viewerHead" class="viewer-head">' +
+    '<div class="viewer' +
+    (documentsOpen ? " documents-open" : "") +
+    '"><header id="viewerHead" class="viewer-head">' +
     viewerHead() +
     "</header>" +
     documentPicker() +
-    '<div class="viewer-layout"><aside class="viewer-side">' +
+    '<div class="viewer-layout"><aside class="viewer-side" id="viewerDocuments">' +
     viewerSidebar() +
     '</aside><section class="viewer-center"><div class="toolbar"><div class="row">' +
     btn("prev-page", "", "left", "icon", 'aria-label="Page précédente"') +
@@ -453,6 +472,26 @@ function renderViewer() {
   const area = $("#canvasArea");
   watchViewerWidth(area);
   bindZoomGestures(area);
+}
+
+function setDocumentSidebar(open: boolean) {
+  documentsOpen = open;
+  $(".viewer")?.classList.toggle("documents-open", open);
+  const toggle = $(".viewer-documents-toggle");
+  const label = open ? "Masquer les documents" : "Afficher les documents";
+  toggle?.setAttribute("aria-expanded", String(open));
+  toggle?.setAttribute("aria-label", label);
+  toggle?.setAttribute("title", label);
+}
+
+function toggleDocumentSidebar() {
+  setDocumentSidebar(!documentsOpen);
+}
+
+function closeDocumentSidebar() {
+  if (!documentsOpen) return;
+  setDocumentSidebar(false);
+  $(".viewer-documents-toggle")?.focus();
 }
 
 function maxCommentWidth() {
@@ -1073,6 +1112,7 @@ export {
   canWrite,
   clearComposer,
   closePDF,
+  closeDocumentSidebar,
   compactComposerOnMobile,
   decisionModal,
   documentEdit,
@@ -1084,5 +1124,6 @@ export {
   selectComment,
   setCommentSending,
   setZoom,
+  toggleDocumentSidebar,
   unsent,
 };

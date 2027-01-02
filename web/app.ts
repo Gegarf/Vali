@@ -54,6 +54,7 @@ import {
   canWrite,
   clearComposer,
   closePDF,
+  closeDocumentSidebar,
   compactComposerOnMobile,
   decisionModal,
   documentEdit,
@@ -65,6 +66,7 @@ import {
   selectComment,
   setCommentSending,
   setZoom,
+  toggleDocumentSidebar,
   unsent,
 } from "./viewer";
 import {
@@ -324,7 +326,12 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
       manageClientAccess(false);
       break;
     case "leave-preview":
-      location.href = "/";
+      if (window.parent !== window)
+        window.parent.postMessage(
+          { type: "vali-close-preview" },
+          location.origin,
+        );
+      else location.href = "/";
       break;
     case "client-access":
     case "share":
@@ -345,6 +352,9 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
       break;
     case "upload":
       uploadModal(id);
+      break;
+    case "toggle-documents":
+      toggleDocumentSidebar();
       break;
     case "open-doc":
       await openDoc(id);
@@ -486,6 +496,20 @@ function reportError(e: unknown) {
   toast((e as Error).message, "error");
 }
 
+window.addEventListener("message", (event) => {
+  if (
+    event.origin !== location.origin ||
+    event.data?.type !== "vali-close-preview" ||
+    !dialog.open ||
+    !dialog.classList.contains("preview-dialog")
+  )
+    return;
+  const frame = dialog.querySelector<HTMLIFrameElement>(
+    "iframe.client-preview-frame",
+  );
+  if (event.source === frame?.contentWindow) dialog.close();
+});
+
 window.addEventListener("popstate", () => {
   if (!historyPositionChanged()) return;
   if (
@@ -554,6 +578,14 @@ document.addEventListener("keydown", (e) => {
   if ($("#userActions:not([hidden])") && e.key === "Escape" && userToggle) {
     toggleUserMenu(false);
     userToggle.focus();
+    return;
+  }
+  if (
+    e.key === "Escape" &&
+    !dialog.open &&
+    $(".viewer")?.classList.contains("documents-open")
+  ) {
+    closeDocumentSidebar();
     return;
   }
   if (

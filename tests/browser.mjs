@@ -296,6 +296,10 @@ try {
   const projectsContentWidth = await a.locator("#projectsList").evaluate(
     (element) => element.getBoundingClientRect().width,
   );
+  const projectColumns = await a.locator(".cards").evaluate(
+    (element) => getComputedStyle(element).gridTemplateColumns.split(" ").length,
+  );
+  assert.ok(projectColumns > 1, "Les projets doivent être affichés en cartes");
   const dashboardProject = a.locator('.proj[data-id="' + p.id + '"]');
   assert.equal(
     await dashboardProject.locator(".proj-body > p.muted").count(),
@@ -751,8 +755,10 @@ try {
   await a.setViewportSize({ width: 1440, height: 950 });
   await preview.getByRole("link", { name: "Retour à l’accueil" }).click();
   await preview.getByRole("heading", { name: "Documents partagés" }).waitFor();
-  await a
-    .getByRole("button", { name: "Fermer l’aperçu", exact: true })
+  await preview.getByRole("button", { name: "Menu client", exact: true }).click();
+  await preview
+    .locator("#userActions")
+    .getByRole("button", { name: "Quitter l’aperçu", exact: true })
     .click();
   await previewDialog.waitFor({ state: "hidden" });
   await a.locator(".doc-row").filter({ hasText: "Détail A" }).click();
@@ -910,7 +916,25 @@ try {
   await c.getByText("2 documents · 1 à valider", { exact: true }).waitFor();
   if (new URL(c.url()).search)
     throw Error("Le retour à l’accueil conserve l’adresse du document");
+  assert.equal(await c.locator(".studio-shell").count(), 1);
+  const clientMenu = c.getByRole("button", { name: "Menu client", exact: true });
+  await clientMenu.click();
+  await c.locator("#userActions").getByText("Mon projet", { exact: true }).waitFor();
+  assert.equal(await c.locator("#userActions [data-action=settings]").count(), 0);
+  await c.keyboard.press("Escape");
+  for (const width of [390, 768]) {
+    await c.setViewportSize({ width, height: 900 });
+    await checkNarrowLayout(c, width, "client-projet", [".topbar", ".mainpad"]);
+  }
+  await c.setViewportSize({ width: 1440, height: 950 });
+  let clientPopup = false;
+  const trackClientPopup = () => {
+    clientPopup = true;
+  };
+  c.on("page", trackClientPopup);
   await c.locator('.doc-row[data-id="' + d.id + '"]').click();
+  c.off("page", trackClientPopup);
+  assert.equal(clientPopup, false, "Le PDF doit s’ouvrir dans la fenêtre cliente");
   await c.locator("canvas.page-canvas").waitFor();
   await c.locator("#canvasArea").evaluate((area) => {
     const observer = new MutationObserver(() => {
@@ -1147,6 +1171,19 @@ try {
       .evaluate((el) => el.getBoundingClientRect().width)) > 370
   )
     throw Error("La largeur des remarques ne s’adapte pas à la tablette");
+  const documentsToggle = c.locator(".viewer-documents-toggle");
+  await documentsToggle.waitFor();
+  assert.equal(
+    await documentsToggle.getAttribute("aria-label"),
+    "Afficher les documents",
+  );
+  assert.equal(await c.locator(".viewer-side").isVisible(), false);
+  await documentsToggle.click();
+  await c.locator(".viewer-side").waitFor({ state: "visible" });
+  assert.equal(await documentsToggle.getAttribute("aria-expanded"), "true");
+  await c.keyboard.press("Escape");
+  await c.locator(".viewer-side").waitFor({ state: "hidden" });
+  assert.equal(await documentsToggle.getAttribute("aria-expanded"), "false");
   await c.setViewportSize({ width: 390, height: 844 });
   await divider.waitFor({ state: "hidden" });
   if (

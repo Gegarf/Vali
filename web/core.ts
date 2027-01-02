@@ -550,15 +550,24 @@ async function refreshNavigation() {
 }
 
 function userMenu() {
+  const admin = isAdmin();
+  const preview = previewing();
+  const name = preview
+    ? state.project?.email || state.auth?.name
+    : state.auth?.name;
+  const logoutAction = preview ? "leave-preview" : "logout";
+  const logoutLabel = preview ? "Quitter l’aperçu" : "Se déconnecter";
   return `<div class="user-menu">
-    <button class="user-toggle" aria-label="Menu administrateur" aria-controls="userActions" aria-expanded="false">
+    <button class="user-toggle" aria-label="${admin ? "Menu administrateur" : "Menu client"}" aria-controls="userActions" aria-expanded="false">
       <span class="avatar">${icon("user")}</span>${icon("chevron")}
     </button>
     <div id="userActions" hidden>
-      <strong>Administrateur</strong>
-      ${btn("settings", "Paramètres", "settings", "", state.view === "settings" ? 'aria-current="page"' : "")}
-      ${btn("about", "À propos de Vali", "info", "", state.view === "about" ? 'aria-current="page"' : "")}
-      ${btn("logout", "Se déconnecter", "logout", "danger")}
+      <strong>${admin ? "Administrateur" : es(name || "Accès client")}</strong>
+      ${admin
+        ? btn("settings", "Paramètres", "settings", "", state.view === "settings" ? 'aria-current="page"' : "") +
+          btn("about", "À propos de Vali", "info", "", state.view === "about" ? 'aria-current="page"' : "")
+        : btn("client-home", preview ? "Retour au projet" : "Mon projet", "folder")}
+      ${btn(logoutAction, logoutLabel, "logout", "danger")}
     </div>
   </div>`;
 }
@@ -569,45 +578,20 @@ function shell(content: string, crumb = "", view = "dashboard") {
   if (view === "settings") showURL("/parametres");
   if (view === "about") showURL("/a-propos");
   setPageTitle(view === "project" ? state.project!.name : "");
-  const displayName = previewing()
-    ? state.project?.email || state.auth!.name
-    : state.auth!.name;
   const sidebar = isAdmin()
     ? projectNavigation()
     : '<nav><div class="side-label">ESPACE DE TRAVAIL</div><button class="nav-btn active" data-action="client-home">' +
       icon("folder") +
-      '<span>Mon projet</span></button></nav><div class="side-footer"><span class="avatar">' +
-      es(initials(displayName)) +
-      '</span><div class="side-user"><div class="name">' +
-      es(displayName) +
-      "</div><small>" +
-      (previewing() ? "Aperçu client" : "Accès client") +
-      "</small></div>" +
-      btn(
-        previewing() ? "leave-preview" : "logout",
-        "",
-        "logout",
-        "icon",
-        previewing()
-          ? 'title="Quitter l’aperçu" aria-label="Quitter l’aperçu"'
-          : 'title="Se déconnecter" aria-label="Se déconnecter"',
-      ) +
-      "</div>";
-  const admin = isAdmin();
+      '<span>Mon projet</span></button></nav>';
   app.innerHTML =
-    '<div class="shell' + (admin ? " studio-shell" : "") + '"><aside class="sidebar">' +
-    (admin ? "" : brand(true)) +
+    '<div class="shell studio-shell"><aside class="sidebar">' +
     sidebar +
     '</aside><div class="content"><header class="topbar"><div class="topbar-leading">' +
-    (admin ? brand(true) : "") +
+    brand(true) +
     '<div class="crumb">' +
     crumb +
     "</div></div>" +
-    (admin
-      ? userMenu()
-      : '<div class="row"><span class="pill">' +
-        (previewing() ? "Aperçu client · Lecture seule" : "Espace client") +
-        "</span></div>") +
+    userMenu() +
     '</header><div class="mainpad">' +
     content +
     "</div></div></div>";

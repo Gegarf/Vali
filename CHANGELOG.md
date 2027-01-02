@@ -12,6 +12,7 @@
 - L’export du projet est disponible dans ses paramètres et l’en-tête administrateur occupe toute la largeur avec un retrait gauche responsive.
 - La liste des projets utilise toute la largeur disponible, sans e-mail redondant sous le nom de chaque projet.
 - L’aperçu client s’ouvre dans une modale responsive avec iframe et bouton de fermeture ; le framing same-origin est limité à cette route avec une session administrateur valide et un projet actif.
+- L’affichage client réutilise la structure du studio avec un menu propre à son rôle ; les projets redeviennent des cartes en grille et la barre des documents de la visionneuse est dépliable sur écran étroit.
 
 ## 1.1.1 — Statut de fin de relecture
 
