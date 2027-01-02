@@ -128,14 +128,21 @@ const paths = {
   refresh:
     '<path d="M20 6v6h-6M4 18v-6h6M4 12A8 8 0 0 1 18 6l2 6M20 12A8 8 0 0 1 6 18l-2-6"/>',
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
 };
 
-function icon(n: string) {
+function icon(n: string, className = "") {
   return (
-    '<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24">' +
+    '<span class="icon' +
+    (className ? " " + className : "") +
+    '" aria-hidden="true"><svg viewBox="0 0 24 24">' +
     ((paths as Record<string, string>)[n] || "") +
     "</svg></span>"
   );
+}
+
+function projectIcon() {
+  return icon("folder", "project-icon");
 }
 
 function btn(action: string, label: string, ic = "", cls = "", extra = "") {
@@ -210,13 +217,20 @@ function count(n: number, s: string, p = s + "s") {
 }
 
 function initials(s: string) {
-  return String(s || "D")
-    .trim()
-    .split(/\s+/)
+  const value = String(s ?? "").trim();
+  const source = value.includes("@") ? value.split("@")[0] : value;
+  return source
+    .split(/[\s._-]+/)
+    .filter(Boolean)
     .slice(0, 2)
-    .map((s) => s[0])
+    .map((part) => part[0])
     .join("")
     .toUpperCase();
+}
+
+function userAvatar(name: string) {
+  const value = initials(name);
+  return `<span class="avatar">${value ? es(value) : icon("user")}</span>`;
 }
 
 function pill(status: string) {
@@ -509,7 +523,7 @@ function renderRecentProjects() {
       const current =
         (state.view === "project" || state.view === "viewer") &&
         state.project?.id === p.id;
-      return `<button class="nav-btn${current ? " active" : ""}" data-action="open-project" data-id="${p.id}" title="${es(p.name)}" ${current ? 'aria-current="page"' : ""}>${icon("folder")}<span>${es(p.name)}</span></button>`;
+      return `<button class="nav-btn${current ? " active" : ""}" data-action="open-project" data-id="${p.id}" title="${es(p.name)}" ${current ? 'aria-current="page"' : ""}>${projectIcon()}<span>${es(p.name)}</span></button>`;
     })
     .join("");
   const list = $("#recentList");
@@ -583,16 +597,26 @@ function bindSidebar() {
   if (state.view !== "dashboard") void refreshNavigation().catch(() => {});
 }
 
-function accountActions() {
+function appearanceAction() {
+  return '<div class="user-appearance" aria-label="Apparence — Mode clair">' +
+    icon("sun") +
+    "<span>Apparence</span><small>Mode clair</small></div>";
+}
+
+function accountActions(dropdown = false) {
   const admin = isAdmin();
   const preview = previewing();
   const logoutAction = preview ? "leave-preview" : "logout";
   const logoutLabel = preview ? "Quitter l’aperçu" : "Se déconnecter";
+  const primary = admin
+    ? btn("settings", dropdown ? "Paramètres du portail" : "Paramètres", "settings", "", state.view === "settings" ? 'aria-current="page"' : "") +
+      (dropdown ? appearanceAction() : "") +
+      btn("about", "À propos de Vali", "info", "", state.view === "about" ? 'aria-current="page"' : "")
+    : btn("client-home", preview ? "Retour au projet" : "Mon projet", "folder") +
+      (dropdown ? appearanceAction() : "");
   return (
-    (admin
-      ? btn("settings", "Paramètres", "settings", "", state.view === "settings" ? 'aria-current="page"' : "") +
-        btn("about", "À propos de Vali", "info", "", state.view === "about" ? 'aria-current="page"' : "")
-      : btn("client-home", preview ? "Retour au projet" : "Mon projet", "folder")) +
+    primary +
+    (dropdown ? '<div class="user-menu-separator" role="separator"></div>' : "") +
     btn(logoutAction, logoutLabel, "logout", "danger")
   );
 }
@@ -653,16 +677,22 @@ async function refreshNavigation() {
 function userMenu() {
   const admin = isAdmin();
   const preview = previewing();
-  const name = preview
-    ? state.project?.email || state.auth?.name
-    : state.auth?.name;
+  const name =
+    (preview
+      ? state.project?.email || state.auth?.name
+      : state.auth?.name) || "";
+  const displayName = name || (admin ? "Administrateur" : "Accès client");
+  const secondary = admin
+    ? "Administrateur"
+    : studioName || (preview ? "Aperçu client" : "Accès client");
   return `<div class="user-menu">
     <button class="user-toggle" aria-label="${admin ? "Menu administrateur" : "Menu client"}" aria-controls="userActions" aria-expanded="false">
-      <span class="avatar">${icon("user")}</span>${icon("chevron")}
+      ${userAvatar(name)}${icon("chevron")}
     </button>
     <div id="userActions" hidden>
-      <strong>${admin ? "Administrateur" : es(name || "Accès client")}</strong>
-      ${accountActions()}
+      <div class="user-identity">${userAvatar(name)}<div class="user-identity-text"><strong>${es(displayName)}</strong><small>${es(secondary)}</small></div></div>
+      <div class="user-menu-separator" role="separator"></div>
+      ${accountActions(true)}
     </div>
   </div>`;
 }
@@ -819,6 +849,7 @@ export {
   isAdmin,
   modal,
   pill,
+  projectIcon,
   portalName,
   previewProject,
   previewURL,

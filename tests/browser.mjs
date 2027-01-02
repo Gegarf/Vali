@@ -311,6 +311,40 @@ try {
   );
   assert.ok(projectColumns > 1, "Les projets doivent être affichés en cartes");
   const dashboardProject = a.locator('.proj[data-id="' + p.id + '"]');
+  const avatar = a.locator(".topbar .user-toggle .avatar");
+  assert.equal(await avatar.textContent(), "OI");
+  assert.deepEqual(
+    await avatar.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const box = element.getBoundingClientRect();
+      return {
+        width: box.width,
+        height: box.height,
+        background: style.backgroundColor,
+        color: style.color,
+      };
+    }),
+    {
+      width: 38,
+      height: 38,
+      background: "rgb(161, 115, 44)",
+      color: "rgb(255, 255, 255)",
+    },
+  );
+  assert.equal(
+    await dashboardProject.locator(".proj-visual .project-icon svg").count(),
+    1,
+  );
+  assert.equal(
+    await dashboardProject.locator(".proj-visual .initials, .proj-visual .geometry").count(),
+    0,
+  );
+  assert.equal(
+    await dashboardProject
+      .locator(".proj-body h3")
+      .evaluate((element) => getComputedStyle(element).overflowWrap),
+    "anywhere",
+  );
   assert.equal(
     await dashboardProject.locator(".proj-body > p.muted").count(),
     0,
@@ -431,6 +465,16 @@ try {
   );
   const quickLinks = a.locator("#recentList button");
   await quickLinks.first().waitFor();
+  assert.equal(
+    await quickLinks.first().locator(".project-icon svg").count(),
+    1,
+  );
+  assert.equal(
+    await quickLinks.first()
+      .locator(".project-icon")
+      .evaluate((element) => getComputedStyle(element).flexShrink),
+    "0",
+  );
   assert.equal(await quickLinks.first().getAttribute("aria-current"), "page");
   assert.equal(await quickLinks.first().textContent(), "Projet navigateur");
   const projectPath = new URL(a.url()).pathname.replace(
@@ -1107,6 +1151,11 @@ try {
   const clientMenu = c.getByRole("button", { name: "Menu client", exact: true });
   await clientMenu.click();
   await c.locator("#userActions").getByText("Mon projet", { exact: true }).waitFor();
+  await c
+    .locator("#userActions .user-identity strong")
+    .getByText("client@example.com", { exact: true })
+    .waitFor();
+  assert.equal(await c.locator("#userActions .user-appearance").count(), 1);
   assert.equal(await c.locator("#userActions [data-action=settings]").count(), 0);
   await c.keyboard.press("Escape");
   for (const width of [390, 768]) {
@@ -1724,6 +1773,29 @@ try {
   const about = actions.locator('[data-action="about"]');
   await menu.click();
   await actions.getByText("Administrateur").waitFor();
+  assert.equal(
+    await actions.locator(".user-identity .avatar").textContent(),
+    await menu.locator(".avatar").textContent(),
+  );
+  assert.equal(await actions.locator(".user-menu-separator").count(), 2);
+  assert.equal(await actions.locator(".user-appearance").count(), 1);
+  assert.equal(
+    await actions
+      .locator(".user-appearance")
+      .getByText("Mode clair", { exact: true })
+      .count(),
+    1,
+  );
+  assert.equal(
+    await actions.locator(".user-appearance [data-action]").count(),
+    0,
+  );
+  assert.equal(
+    await actions
+      .getByRole("button", { name: "Paramètres du portail", exact: true })
+      .count(),
+    1,
+  );
   await menu.click();
   assert.ok(await actions.isHidden());
   await menu.click();
@@ -1782,7 +1854,7 @@ try {
     .waitFor();
   await menu.click();
   await actions
-    .getByRole("button", { name: "Paramètres", exact: true })
+    .getByRole("button", { name: "Paramètres du portail", exact: true })
     .click();
   await checkExport(
     a,
@@ -1849,7 +1921,7 @@ try {
   await a.getByRole("heading", { name: "Vos projets" }).waitFor();
   await menu.click();
   await actions
-    .getByRole("button", { name: "Paramètres", exact: true })
+    .getByRole("button", { name: "Paramètres du portail", exact: true })
     .click();
   await a
     .getByRole("heading", { name: "Compte administrateur", exact: true })

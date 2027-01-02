@@ -26,8 +26,8 @@ import {
   updateProjectNavigation,
   form,
   icon,
-  initials,
   isAdmin,
+  projectIcon,
   modal,
   pill,
   previewURL,
@@ -255,9 +255,9 @@ function renderProjects(q = "") {
           return (
             '<button class="proj" data-action="open-project" data-id="' +
             p.id +
-            '"><div class="proj-visual"><span class="initials">' +
-            es(initials(p.name)) +
-            '</span><div class="geometry"></div></div><div class="proj-body"><div class="spread"><h3>' +
+            '"><div class="proj-visual">' +
+            projectIcon() +
+            '</div><div class="proj-body"><div class="spread"><h3>' +
             es(p.name) +
             "</h3>" +
             (pending

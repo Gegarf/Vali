@@ -15,6 +15,7 @@
 - L’affichage client reprend l’en-tête global du studio sans logo ni barre « Espace de travail » ; la visionneuse conserve sa barre des documents dépliable sur écran étroit et les projets redeviennent des cartes en grille. Les badges de statut sont retirés de la barre supérieure pour les deux rôles.
 - La barre de navigation présente `Projets > Nom du projet > Nom du document` pour les administrateurs et les clients, avec une adaptation responsive des noms longs. La flèche de retour isolée est supprimée ; le nom du projet assure ce retour.
 - Sur mobile (≤ 820 px), le studio utilise un menu sandwich avec un tiroir réutilisant les filtres, les accès rapides et les actions de compte ; le lecteur conserve un bouton « Documents » tactile et referme sa liste après le choix d’un PDF.
+- L’avatar utilisateur utilise les initiales dynamiques sur le fond accent de Vali, avec un menu enrichi d’un en-tête d’identité et d’une mention « Apparence — Mode clair » sans sélecteur de thème. Les cartes de projets et les accès rapides partagent le même pictogramme SVG de dossier.
 
 ## 1.1.1 — Statut de fin de relecture
 
