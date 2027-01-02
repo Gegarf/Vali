@@ -423,6 +423,19 @@ button.access-badge:hover{box-shadow:inset 0 0 0 1px currentColor}
   .form .communication-document{padding:10px}
 }
 
+/* Aperçu client dans une modale flottante. */
+dialog.preview-dialog{width:min(1200px,calc(100vw - 32px));height:min(850px,calc(100dvh - 32px));max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow:hidden}
+dialog.preview-dialog[open]{display:flex;flex-direction:column}
+.preview-dialog .dialog-head,.preview-dialog .dialog-foot{flex:none}
+.preview-dialog .dialog-body{display:flex;flex:1;flex-direction:column;gap:12px;min-height:0}
+.preview-frame{flex:1;min-height:0}
+.client-preview-frame{display:block;width:100%;height:100%;border:0;background:#fff}
+.preview-dialog .dialog-foot{margin-top:0}
+@media(max-width:560px){
+  dialog.preview-dialog{width:calc(100vw - 24px);height:calc(100dvh - 24px);max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px)}
+  .preview-dialog .dialog-body{padding:12px;gap:8px}
+}
+
 /* L'en-tête studio occupe toute la largeur avec un retrait gauche responsive. */
 .studio-shell .mainpad{width:100%}
 @media(min-width:821px){

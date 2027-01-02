@@ -51,16 +51,21 @@ async function checkNarrowLayout(page, width, name, selectors) {
     });
 }
 
-async function checkCompletedDocument(page, documentID, label) {
-  const viewport = page.viewportSize();
+async function checkCompletedDocument(
+  page,
+  documentID,
+  label,
+  viewportPage = page,
+) {
+  const viewport = viewportPage.viewportSize();
   const status = page.locator(`.doc-row[data-id="${documentID}"] .doc-status`);
   for (const width of [561, 560]) {
-    await page.setViewportSize({ width, height: viewport.height });
+    await viewportPage.setViewportSize({ width, height: viewport.height });
     await checkReviewPill(status, label, reviewPillStyles.completed);
     assert.equal(await status.locator(".pill").count(), 1);
     assert.equal(await status.locator(".doc-lock").count(), 0);
   }
-  await page.setViewportSize(viewport);
+  await viewportPage.setViewportSize(viewport);
 }
 
 async function selectCommunicationDocument(page, action, documentName) {
@@ -687,9 +692,11 @@ try {
   assert.equal(a.url(), nextDocumentURL);
   await a.getByRole("button", { name: "Retour au projet" }).click();
   await a.setViewportSize({ width: 1440, height: 950 });
-  const previewPromise = a.context().waitForEvent("page");
-  await a.getByRole("link", { name: "Aperçu client", exact: true }).click();
-  const preview = await previewPromise;
+  await a.getByRole("button", { name: "Aperçu client", exact: true }).click();
+  const previewDialog = a.locator("dialog.preview-dialog");
+  await previewDialog.waitFor();
+  assert.equal(await a.locator("dialog.preview-dialog iframe").count(), 1);
+  const preview = a.frameLocator("dialog.preview-dialog iframe");
   await preview.getByRole("heading", { name: "Documents partagés" }).waitFor();
   assert.equal(
     await preview.getByRole("button", { name: "À propos" }).count(),
@@ -701,7 +708,14 @@ try {
       .count()
   )
     throw Error("Phase vide visible");
-  await preview.setViewportSize({ width: 390, height: 700 });
+  await a.setViewportSize({ width: 390, height: 700 });
+  const previewBounds = await previewDialog.boundingBox();
+  assert.ok(
+    previewBounds &&
+      previewBounds.width <= 390 &&
+      previewBounds.height <= 700,
+    "La modale d’aperçu doit rester responsive",
+  );
   const previewDetail = preview.locator(".doc-row").filter({ hasText: "Détail A" });
   const previewPhase = preview.getByRole("button", {
     name: "Réception",
@@ -710,7 +724,11 @@ try {
   await preview.locator(".phase-num").click();
   await previewDetail.waitFor({ state: "hidden" });
   assert.equal(await previewPhase.getAttribute("aria-expanded"), "false");
-  await preview.reload();
+  const previewFrame = a
+    .frames()
+    .find((frame) => frame.url().includes("/projet?preview="));
+  assert.ok(previewFrame, "L’iframe d’aperçu doit être chargée");
+  await previewFrame.goto(previewFrame.url());
   await previewPhase.waitFor();
   assert.equal(await previewPhase.getAttribute("aria-expanded"), "false");
   await previewDetail.waitFor({ state: "hidden" });
@@ -730,10 +748,13 @@ try {
       .count())
   )
     throw Error("L’aperçu permet de modifier la relecture");
-  await preview.setViewportSize({ width: 1440, height: 950 });
+  await a.setViewportSize({ width: 1440, height: 950 });
   await preview.getByRole("link", { name: "Retour à l’accueil" }).click();
   await preview.getByRole("heading", { name: "Documents partagés" }).waitFor();
-  await preview.close();
+  await a
+    .getByRole("button", { name: "Fermer l’aperçu", exact: true })
+    .click();
+  await previewDialog.waitFor({ state: "hidden" });
   await a.locator(".doc-row").filter({ hasText: "Détail A" }).click();
   await a.locator("canvas.page-canvas").waitFor();
   if (await a.getByRole("button", { name: "E-mail", exact: true }).count())
@@ -1350,10 +1371,8 @@ try {
   await submittedPhase
     .getByText("2 documents", { exact: true })
     .waitFor();
-  const [submittedPreview] = await Promise.all([
-    a.waitForEvent("popup"),
-    a.getByRole("link", { name: "Aperçu client", exact: true }).click(),
-  ]);
+  await a.getByRole("button", { name: "Aperçu client", exact: true }).click();
+  const submittedPreview = a.frameLocator("dialog.preview-dialog iframe");
   const previewRow = submittedPreview.locator(`.doc-row[data-id="${d.id}"]`);
   await checkReviewPill(
     previewRow,
@@ -1365,7 +1384,9 @@ try {
     .filter({ has: previewRow })
     .getByText("2 documents", { exact: true })
     .waitFor();
-  await submittedPreview.close();
+  await a
+    .getByRole("button", { name: "Fermer l’aperçu", exact: true })
+    .click();
   await target.click();
   await a.locator("canvas.page-canvas").waitFor();
   await a
@@ -1437,12 +1458,12 @@ try {
   await lockedClient.goto(BASE + "/projet");
   await checkCompletedDocument(lockedClient, d.id, responseLabel);
   await lockedClient.close();
-  const [lockedPreview] = await Promise.all([
-    a.waitForEvent("popup"),
-    a.getByRole("link", { name: "Aperçu client", exact: true }).click(),
-  ]);
-  await checkCompletedDocument(lockedPreview, d.id, responseLabel);
-  await lockedPreview.close();
+  await a.getByRole("button", { name: "Aperçu client", exact: true }).click();
+  const lockedPreview = a.frameLocator("dialog.preview-dialog iframe");
+  await checkCompletedDocument(lockedPreview, d.id, responseLabel, a);
+  await a
+    .getByRole("button", { name: "Fermer l’aperçu", exact: true })
+    .click();
   await target.getByRole("button", { name: "Modifier le document" }).click();
   if (
     await a.locator("dialog input[type=checkbox], dialog [role=switch]").count()

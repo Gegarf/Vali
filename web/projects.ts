@@ -46,6 +46,15 @@ import {
 
 let reviewAlerts: ReviewAlert[] = [];
 
+dialog.addEventListener("close", () => {
+  if (dialog.open) return;
+  dialog.classList.remove("preview-dialog");
+  const frame = dialog.querySelector<HTMLIFrameElement>(
+    "iframe.client-preview-frame",
+  );
+  if (frame) frame.src = "about:blank";
+});
+
 let reviewPoll = false;
 const collapsedPhasesKey = "vali-collapsed-phases";
 const collapsedPhases = new Set<number>();
@@ -278,6 +287,19 @@ function renderProjects(q = "") {
       );
 }
 
+function previewClient(id: number) {
+  modal(
+    "Aperçu client",
+    '<div class="preview-frame"><iframe class="client-preview-frame" src="/projet?preview=' +
+      id +
+      '" title="Aperçu client du projet"></iframe></div>' +
+      '<div class="dialog-foot">' +
+      btn("close-dialog", "Fermer l’aperçu", "close") +
+      "</div>",
+  );
+  dialog.classList.add("preview-dialog");
+}
+
 async function openProject(id: number) {
   const token = ++state.navigationToken;
   const project = await api<Project>("/projects/" + id);
@@ -306,11 +328,13 @@ function renderProject() {
       ? accessBadge(true) +
         accessButton() +
         (p.access_enabled
-          ? '<a class="btn" target="_blank" rel="noopener" href="/projet?preview=' +
-            p.id +
-            '">' +
-            icon("eye") +
-            " Aperçu client</a>"
+          ? btn(
+              "preview-client",
+              "Aperçu client",
+              "eye",
+              "",
+              'data-id="' + p.id + '"',
+            )
           : "") +
         btn("project-edit", "Paramètres", "settings")
       : "") +
@@ -1008,6 +1032,7 @@ export {
   projectEdit,
   projectMailModal,
   purgeModal,
+  previewClient,
   refreshReviewAlerts,
   refreshProjectView,
   refreshProjectMail,

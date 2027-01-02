@@ -93,7 +93,26 @@ func respond(w http.ResponseWriter, code int, v any) {
 		log.Print("Erreur réponse JSON")
 	}
 }
-func recoverHTTP(next http.Handler) http.Handler {
+func (a *App) previewFrameAllowed(r *http.Request) bool {
+	if r.URL.Path != "/projet" || !r.URL.Query().Has("preview") {
+		return false
+	}
+	id, err := strconv.ParseInt(r.URL.Query().Get("preview"), 10, 64)
+	if err != nil || id <= 0 {
+		return false
+	}
+	cookie, err := r.Cookie("vali_session")
+	if err != nil || len(cookie.Value) != 64 {
+		return false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	row := first(a.db, `SELECT p.access_enabled FROM sessions s JOIN projects p ON p.id=?
+ WHERE s.token_hash=? AND s.expires>? AND s.role='admin'`, id, digest(cookie.Value), unix())
+	return row != nil && num(row["access_enabled"]) == 1
+}
+
+func (a *App) recoverHTTP(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if e := recover(); e != nil {
@@ -105,11 +124,15 @@ func recoverHTTP(next http.Handler) http.Handler {
 				}
 			}
 		}()
+		frameOptions, frameAncestors := "DENY", "'none'"
+		if a.previewFrameAllowed(r) {
+			frameOptions, frameAncestors = "SAMEORIGIN", "'self'"
+		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("X-Frame-Options", frameOptions)
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; frame-ancestors "+frameAncestors+"; base-uri 'self'; form-action 'self'")
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			w.Header().Set("Cache-Control", "private, no-store")
 		}
@@ -197,7 +220,7 @@ func (a *App) handler() http.Handler {
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 		assets.ServeHTTP(w, r)
 	})
-	return recoverHTTP(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return a.recoverHTTP(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, pattern := m.Handler(r)
 		if pattern != "" && pattern != "POST /api/settings/import" && pattern != "POST /api/phases/{id}/documents" &&
 			(r.Method == http.MethodPost || r.Method == http.MethodPatch || r.Method == http.MethodDelete) {

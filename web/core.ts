@@ -635,6 +635,7 @@ function modal(
   handler?: (data: FormData, form: HTMLFormElement) => Promise<void>,
 ) {
   if (dialog.open) dialog.close();
+  dialog.classList.remove("preview-dialog");
   dialog.innerHTML =
     '<div class="dialog-head"><h2>' +
     es(title) +

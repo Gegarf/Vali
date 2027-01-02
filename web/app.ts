@@ -7,6 +7,7 @@ import {
   projectEdit,
   projectMailModal,
   purgeModal,
+  previewClient,
   refreshReviewAlerts,
   refreshProjectView,
   refreshProjectMail,
@@ -306,6 +307,9 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
       break;
     case "open-project":
       await openProject(id);
+      break;
+    case "preview-client":
+      previewClient(id);
       break;
     case "project-edit":
       projectEdit();
