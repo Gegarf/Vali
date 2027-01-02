@@ -227,6 +227,7 @@ func (a *App) createClientLink(q Store, project int64) Row {
 	must(err)
 	token := base64.RawURLEncoding.EncodeToString(secret[:])
 	run(q, "INSERT INTO client_links(token_hash,project_id) VALUES(?,?)", digest(token), project)
+	run(q, "UPDATE projects SET share_started=1 WHERE id=?", project)
 	return Row{"link": a.cfg.PublicURL + "/r/" + token}
 }
 
@@ -272,9 +273,22 @@ func (a *App) shareClientLink(q Store, project int64, publicURL string) Row {
 	run(q, "INSERT OR IGNORE INTO client_links(token_hash,project_id) VALUES(?,?)", digest(token), project)
 	return Row{"link": publicURL + "/r/" + token}
 }
+
+// A temporary cut disables access and client sessions but preserves the links
+// so that reactivation can reuse exactly the same URLs.
 func revokeClientAccess(q Store, project int64) {
+	run(q, "UPDATE projects SET access_enabled=0 WHERE id=?", project)
+	clearClientAccess(q, project)
+}
+
+// Permanent revocation is reserved for link regeneration and client email changes.
+func revokeClientAccessPermanently(q Store, project int64) {
 	run(q, "UPDATE projects SET access_enabled=0,share_nonce='' WHERE id=?", project)
 	run(q, "UPDATE client_links SET revoked_at=? WHERE project_id=? AND revoked_at IS NULL", unix(), project)
+	clearClientAccess(q, project)
+}
+
+func clearClientAccess(q Store, project int64) {
 	run(q, "DELETE FROM sessions WHERE project_id=?", project)
 	run(q, "DELETE FROM notifications WHERE project_id=? AND status!='sent'", project)
 }

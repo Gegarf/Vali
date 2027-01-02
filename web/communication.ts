@@ -10,6 +10,7 @@ import {
   isAdmin,
   modal,
   pill,
+  projectShareState,
   state,
 } from "./core";
 import { notifyModal } from "./settings";
@@ -91,11 +92,22 @@ function projectCommunicationModal(kind: MailKind) {
   if (!isAdmin() || !state.project) return;
   const project = state.project;
   const title = communicationTitle(kind);
-  if (!project.access_enabled) {
+  const shareState = projectShareState(project);
+  if (shareState !== "active") {
+    const neverShared = shareState === "never";
     modal(
       title,
-      '<div class="warning">L’accès client est actuellement coupé. Rétablissez l’accès avant d’envoyer un e-mail.</div>' +
-        btn("client-access", "Gérer l’accès client", "link", "primary"),
+      '<div class="warning">' +
+        (neverShared
+          ? "Le lien de partage a été créé automatiquement. Partagez-le au client avant d’envoyer un e-mail."
+          : "L’accès client est actuellement coupé. Rétablissez l’accès avant d’envoyer un e-mail.") +
+        "</div>" +
+        btn(
+          "client-access",
+          neverShared ? "Partager au client" : "Gérer l’accès client",
+          "link",
+          "primary",
+        ),
     );
     return;
   }

@@ -748,7 +748,7 @@ async function run() {
     "POST",
     {},
   );
-  assert.notEqual(reactivated.link, p.link);
+  assert.equal(reactivated.link, p.link);
   assert.equal((await admin.call("/projects/" + p.id)).access_enabled, 1);
   const access = await admin.call(
     "/projects/" + p.id + "/regenerate-link",

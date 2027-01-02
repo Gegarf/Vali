@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -49,7 +50,22 @@ func TestProjectLinksWithAutomaticPublicURL(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &project); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(str(project["link"]), "http://studio.example:9080/r/") {
-		t.Fatal("le lien de partage doit utiliser l’adresse visitée")
+	if project["share_state"] != "never" || !strings.HasPrefix(str(project["link"]), "http://studio.example:9080/r/") {
+		t.Fatal("la création doit automatiquement générer un lien sans marquer le projet comme partagé")
+	}
+	shareRequest := httptest.NewRequest("POST", "http://studio.example:9080/api/projects/"+fmt.Sprint(project["id"])+"/share-link", strings.NewReader(`{}`))
+	shareRequest.AddCookie(login.Result().Cookies()[0])
+	shareRequest.Header.Set("X-CSRF-Token", session.CSRF)
+	shareResponse := httptest.NewRecorder()
+	h.ServeHTTP(shareResponse, shareRequest)
+	if shareResponse.Code != 200 {
+		t.Fatalf("partage du projet : %d", shareResponse.Code)
+	}
+	var shared Row
+	if err := json.Unmarshal(shareResponse.Body.Bytes(), &shared); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(str(shared["link"]), "http://studio.example:9080/r/") || str(shared["link"]) != str(project["link"]) {
+		t.Fatal("le premier partage doit réutiliser le lien créé automatiquement")
 	}
 }

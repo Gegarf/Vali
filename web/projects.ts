@@ -31,6 +31,7 @@ import {
   modal,
   pill,
   previewURL,
+  projectShareState,
   showURL,
   shell,
   state,
@@ -320,10 +321,7 @@ function renderProject() {
     '<div class="section-head"><h2>' +
     (admin ? "Phases du projet" : "Documents partagés") +
     '</h2><div class="row">' +
-    (admin
-      ? exportLink("/projects/" + p.id + "/export", "Exporter le projet") +
-        btn("new-phase", "Ajouter une phase", "plus", "primary")
-      : "") +
+    (admin ? btn("new-phase", "Ajouter une phase", "plus", "primary") : "") +
     '</div></div><div class="phase-grid">' +
     (phases.length
       ? phases.map(phaseHTML).join("")
@@ -511,43 +509,66 @@ async function newProject() {
 }
 
 function accessBadge(interactive = false) {
-  const active = state.project!.access_enabled;
+  const shareState = projectShareState(state.project!);
+  const label =
+    shareState === "never"
+      ? "Pas encore partagé"
+      : shareState === "active"
+        ? "Accès actif"
+        : "Accès coupé";
+  const style =
+    shareState === "never" ? "never" : shareState === "active" ? "enabled" : "disabled";
   const tag = interactive
     ? 'button type="button" data-action="client-access" aria-haspopup="dialog"'
     : "span";
-  return `<${tag} class="pill access-badge ${active ? "enabled" : "disabled"}"><i class="dot"></i>
-    ${active ? "Accès actif" : "Accès coupé"}${interactive ? icon("chevron") + "</button>" : "</span>"}`;
+  return `<${tag} class="pill access-badge ${style}"><i class="dot"></i>
+    ${label}${interactive ? icon("chevron") + "</button>" : "</span>"}`;
 }
 
 function accessButton() {
-  return state.project!.access_enabled
-    ? btn(
-        "copy-link",
-        "Copier le lien",
-        "copy",
-        "primary",
-        'aria-live="polite"',
-      )
-    : btn(
-        "share",
-        "Rétablir l’accès",
-        "link",
-        "primary",
-        'title="Créer un nouveau lien de partage"',
-      );
+  const shareState = projectShareState(state.project!);
+  if (shareState === "active")
+    return btn(
+      "copy-link",
+      "Copier le lien",
+      "copy",
+      "primary",
+      'aria-live="polite"',
+    );
+  return btn(
+    "share",
+    shareState === "never" ? "Partager au client" : "Rétablir l’accès",
+    "link",
+    "primary",
+    shareState === "never"
+      ? 'title="Communiquer le lien de partage au client"'
+      : 'title="Rétablir l’accès client"',
+  );
 }
 
 function accessModal(link?: string) {
-  const details = link
-    ? `<p>Ce lien privé reste valable jusqu’à la coupure de l’accès ou la régénération du lien.</p>
+  const project = state.project!;
+  const shareState = projectShareState(project);
+  let details: string;
+  if (shareState === "active" && link) {
+    details = `<p>Ce lien privé reste réutilisable après une coupure, sauf régénération.</p>
        <input aria-label="Lien client" class="linkbox" id="shareUrl" readonly value="${es(link)}">
        ${accessButton()}
        <div class="rule"></div>
        ${btn("regenerate-link", "Régénérer le lien", "refresh")}
        <small>En cas de lien diffusé par erreur</small>
-       ${btn("revoke-access", "Couper l’accès", "lock", "danger")}`
-    : `<p>Le client ne peut plus accéder à ce projet. Rétablir l’accès crée un nouveau lien à lui transmettre.</p>
+       ${btn("revoke-access", "Couper l’accès", "lock", "danger")}`;
+  } else if (shareState === "never") {
+    details = `<p>Le lien de partage a été créé automatiquement. Communiquez-le au client pour passer en accès actif.</p>
+       ${accessButton()}`;
+  } else if (shareState === "cut") {
+    const reusable = Boolean(project.share_reusable);
+    details = `<p>Le client ne peut plus accéder à ce projet.</p>
+       <p>${reusable ? "Rétablir l’accès réutilisera exactement le même lien." : "Rétablir l’accès créera un nouveau lien à transmettre au client."}</p>
        ${accessButton()}${btn("regenerate-link", "Régénérer le lien", "refresh")}`;
+  } else {
+    details = `<p>Le lien de partage est actif.</p>${btn("client-access", "Ouvrir le lien", "link", "primary")}`;
+  }
   modal(
     "Accès client",
     `<div class="stack client-access">${accessBadge()}${details}</div>`,
@@ -557,7 +578,7 @@ function accessModal(link?: string) {
 async function shareProject(button: HTMLButtonElement) {
   const project = state.project!;
   const action = button.dataset.action;
-  if (action === "client-access" && !project.access_enabled) {
+  if (action === "client-access" && projectShareState(project) !== "active") {
     accessModal();
     return;
   }
@@ -572,7 +593,7 @@ async function shareProject(button: HTMLButtonElement) {
       if (action !== "share") {
         const current = await api<Project>(path);
         if (!button.isConnected || dialog.open) return;
-        if (!current.access_enabled) {
+        if (projectShareState(current) !== "active") {
           state.project = current;
           renderProject();
           accessModal();
@@ -592,7 +613,7 @@ async function shareProject(button: HTMLButtonElement) {
         if (
           state.view === "project" &&
           state.project?.id === project.id &&
-          state.project.access_enabled
+          projectShareState(state.project) === "active"
         )
           accessModal(link);
         return;
@@ -618,6 +639,8 @@ function projectEdit() {
     form(
       field("name", "Nom du projet", p.name, "required") +
         field("email", "E-mail du client", p.email, 'required type="email"') +
+        '<div class="rule"></div>' +
+        exportLink("/projects/" + p.id + "/export", "Exporter le projet") +
         btn("delete-project", "Supprimer le projet", "trash", "danger"),
     ),
     async (f) => {
@@ -653,10 +676,16 @@ function manageClientAccess(regenerate: boolean) {
         es(p.name) +
         "</strong><p>" +
         es(p.email) +
-        '</p></div></div><div class="warning"><strong>Tous les liens et sessions du client seront immédiatement invalidés.</strong><p>' +
+        '</p></div></div><div class="warning"><strong>' +
+        (regenerate
+          ? "Tous les liens et sessions du client seront immédiatement invalidés."
+          : "L’accès client et les sessions seront immédiatement désactivés.") +
+        '</strong><p>' +
         (regenerate
           ? "L’ancien lien deviendra définitivement inutilisable. Vous devrez communiquer le nouveau lien au client."
-          : "Le client ne pourra plus accéder à ce projet. Vous pourrez rétablir l’accès ultérieurement.") +
+          : Boolean(p.share_reusable)
+            ? "Le client ne pourra plus accéder à ce projet. Le même lien sera réutilisé lors du rétablissement."
+            : "Le client ne pourra plus accéder à ce projet. Un nouveau lien sera créé lors du rétablissement.") +
         "</p></div>",
       regenerate ? "Régénérer le lien" : "Couper l’accès",
     ),

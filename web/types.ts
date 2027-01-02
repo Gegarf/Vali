@@ -1,5 +1,6 @@
 export type Role = "admin" | "client";
 export type ReviewStatus = "review" | "submitted" | "acknowledged";
+export type ShareState = "never" | "active" | "cut";
 export interface Auth {
   role: Role;
   project_id: number | null;
@@ -11,6 +12,7 @@ export interface ProjectBase {
   name: string;
   email: string;
   created_at: string;
+  share_state?: ShareState;
 }
 export interface ProjectSummary extends ProjectBase {
   phases: number;
@@ -48,6 +50,7 @@ export interface Phase {
 export interface Project extends ProjectBase {
   phases: Phase[];
   access_enabled?: number;
+  share_reusable?: number;
 }
 export interface Pin {
   page: number;

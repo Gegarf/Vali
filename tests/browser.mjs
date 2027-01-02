@@ -325,6 +325,8 @@ try {
     "/projets/",
     "/api/projects/",
   );
+  await a.locator('[data-action="project-edit"]').click();
+  await a.getByRole("heading", { name: "Paramètres du projet" }).waitFor();
   await checkExport(
     a,
     "Exporter le projet",
@@ -332,6 +334,7 @@ try {
     ".zip",
     true,
   );
+  await a.getByRole("button", { name: "Fermer", exact: true }).click();
   for (const width of narrowWidths) {
     await a.setViewportSize({ width, height: 900 });
     await checkNarrowLayout(a, width, "projet", [
@@ -346,13 +349,20 @@ try {
           buttons.map((btn) => btn.getBoundingClientRect().toJSON()),
         );
       assert.ok(actions.every((action) => action.height >= 44));
-      assert.equal(actions[0].top, actions[1].top);
+      assert.ok(
+        actions.every(
+          (action, index) =>
+            index === 0 || action.top >= actions[index - 1].top,
+        ),
+      );
     }
   }
   await a.setViewportSize({ width: 1440, height: 950 });
   if (await a.locator("dialog[open]").count())
     throw Error("Le lien s’affiche à la création du projet");
-  await a.getByRole("button", { name: "Accès actif", exact: true }).click();
+  await a.getByRole("button", { name: "Pas encore partagé", exact: true }).click();
+  await a.getByRole("heading", { name: "Accès client" }).waitFor();
+  await a.locator("dialog").getByRole("button", { name: "Partager au client", exact: true }).click();
   await a.getByRole("heading", { name: "Accès client" }).waitFor();
   const initialLink = await a.locator("#shareUrl").inputValue();
   assert.ok(await a.locator("#shareUrl").evaluate((input) => input.readOnly));
@@ -450,15 +460,15 @@ try {
   await a.getByRole("button", { name: "Accès coupé" }).click();
   await a
     .locator("dialog")
-    .getByText(/nouveau lien/)
+    .getByText(/même lien/)
     .waitFor();
   await a
     .locator("dialog")
     .getByRole("button", { name: "Rétablir l’accès", exact: true })
     .click();
   await a.getByRole("heading", { name: "Accès client" }).waitFor();
-  if ((await a.locator("#shareUrl").inputValue()) === newLink)
-    throw Error("Ancien lien réutilisé après révocation");
+  if ((await a.locator("#shareUrl").inputValue()) !== newLink)
+    throw Error("Le lien n’a pas été réutilisé après rétablissement");
   await a.getByRole("button", { name: "Fermer", exact: true }).click();
   await a
     .getByRole("button", { name: "Ajouter un PDF", exact: true })
@@ -1479,7 +1489,14 @@ try {
     .locator(".details")
     .filter({ has: a.getByRole("heading", { name: "Version", exact: true }) });
   await versionCard.getByText("Schéma SQLite", { exact: true }).waitFor();
-  await versionCard.getByText("01", { exact: true }).waitFor();
+  const settings = await a.request
+    .get(BASE + "/api/settings")
+    .then((response) => response.json());
+  await versionCard
+    .getByText(String(settings.schema_version).padStart(2, "0"), {
+      exact: true,
+    })
+    .waitFor();
   const storageCard = a
     .locator(".details")
     .filter({ has: a.getByRole("heading", { name: "Stockage" }) });
@@ -1635,6 +1652,8 @@ try {
     .locator(".topbar .brand-name")
     .filter({ hasText: "Portail de relecture" })
     .waitFor();
+  const headerBrand = await a.locator(".topbar .brand").boundingBox();
+  assert.ok(headerBrand && Math.abs(headerBrand.x) < 1, "L’en-tête doit toucher le bord gauche");
   await c.reload();
   await c.locator("canvas.page-canvas").waitFor();
   if (

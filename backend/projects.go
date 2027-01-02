@@ -7,7 +7,15 @@ import (
 
 var defaultPhases = []string{"Esquisse", "Avant-projet", "Projet", "Administratif", "Consultation des entreprises", "Chantier", "Réception"}
 
+const projectShareStateSQL = `CASE
+ WHEN p.share_started=0 AND p.access_enabled=1 THEN 'never'
+ WHEN p.access_enabled=1 THEN 'active'
+ WHEN p.share_started=1 OR p.share_nonce<>'' OR EXISTS(SELECT 1 FROM client_links l WHERE l.project_id=p.id) THEN 'cut'
+ ELSE 'never' END`
+const projectShareReusableSQL = `CASE WHEN p.share_nonce<>'' THEN 1 ELSE 0 END`
+
 const projectSummarySQL = `SELECT p.id,p.name,p.email,p.created_at,p.access_enabled,
+` + projectShareStateSQL + ` AS share_state,
  (SELECT COUNT(*) FROM documents d JOIN phases f ON d.phase_id=f.id WHERE f.project_id=p.id AND p.access_enabled=1 AND NOT ` + reviewLockedSQL + `) AS awaiting_client,
 (SELECT COUNT(*) FROM phases f WHERE f.project_id=p.id) AS phases,
 (SELECT COUNT(*) FROM documents d JOIN phases f ON d.phase_id=f.id WHERE f.project_id=p.id) AS documents,
@@ -44,8 +52,8 @@ func (a *App) registerProjects(m *http.ServeMux) {
 		s, p := a.admin(r, true), pathID(r)
 		projectAccess(a.db, s, p)
 		return transact(a.db, func(q Store) any {
-			revokeClientAccess(q, p)
-			run(q, "UPDATE projects SET access_enabled=1 WHERE id=?", p)
+			revokeClientAccessPermanently(q, p)
+			run(q, "UPDATE projects SET access_enabled=1,share_started=1 WHERE id=?", p)
 			audit(q, p, s.Name, "Lien client régénéré", "Anciens liens et sessions révoqués")
 			return a.shareClientLink(q, p, a.cfg.requestURL(r))
 		})
@@ -55,7 +63,7 @@ func (a *App) registerProjects(m *http.ServeMux) {
 		projectAccess(a.db, s, p)
 		return transact(a.db, func(q Store) any {
 			revokeClientAccess(q, p)
-			audit(q, p, s.Name, "Accès client verrouillé", "Liens et sessions révoqués")
+			audit(q, p, s.Name, "Accès client coupé", "Accès et sessions désactivés ; liens conservés")
 			return ok()
 		})
 	})
@@ -63,9 +71,16 @@ func (a *App) registerProjects(m *http.ServeMux) {
 		s, p := a.admin(r, true), pathID(r)
 		projectAccess(a.db, s, p)
 		return transact(a.db, func(q Store) any {
-			if first(q, "SELECT 1 FROM projects WHERE id=? AND access_enabled=1", p) == nil {
-				run(q, "UPDATE projects SET access_enabled=1 WHERE id=?", p)
-				audit(q, p, s.Name, "Lien client créé", "Valide jusqu’à révocation")
+			project := one(q, "SELECT access_enabled,share_nonce,share_started FROM projects WHERE id=?", p)
+			if num(project["share_started"]) == 0 || num(project["access_enabled"]) == 0 {
+				run(q, "UPDATE projects SET access_enabled=1,share_started=1 WHERE id=?", p)
+				if num(project["share_started"]) == 0 {
+					audit(q, p, s.Name, "Projet partagé", "Premier partage du lien client")
+				} else if str(project["share_nonce"]) == "" {
+					audit(q, p, s.Name, "Lien client créé", "Nouveau lien de partage")
+				} else {
+					audit(q, p, s.Name, "Accès client rétabli", "Lien existant réutilisé")
+				}
 			}
 			return a.shareClientLink(q, p, a.cfg.requestURL(r))
 		})
@@ -85,15 +100,18 @@ func (a *App) createProject(w http.ResponseWriter, r *http.Request) any {
 		audit(q, p, s.Name, "Création du projet", name)
 		result := a.shareClientLink(q, p, a.cfg.requestURL(r))
 		result["id"] = p
+		result["share_state"] = "never"
 		return result
 	})
 }
 func (a *App) getProject(w http.ResponseWriter, r *http.Request) any {
 	s, p := a.readSession(r), pathID(r)
 	projectAccess(a.db, s, p)
-	project := one(a.db, "SELECT id,name,email,created_at,access_enabled FROM projects WHERE id=?", p)
+	project := one(a.db, "SELECT p.id,p.name,p.email,p.created_at,p.access_enabled,"+projectShareStateSQL+" AS share_state,"+projectShareReusableSQL+" AS share_reusable FROM projects p WHERE p.id=?", p)
 	if s.Role != "admin" {
 		delete(project, "access_enabled")
+		delete(project, "share_state")
+		delete(project, "share_reusable")
 	}
 	phases := list(a.db, "SELECT id,name,position FROM phases WHERE project_id=? ORDER BY position,id", p)
 	documents := list(a.db, docSummarySQL+" JOIN phases f ON f.id=d.phase_id WHERE f.project_id=? ORDER BY d.created_at DESC,d.id DESC", p)
@@ -135,7 +153,7 @@ func (a *App) patchProject(w http.ResponseWriter, r *http.Request) any {
 			changed, err := run(q, "UPDATE projects SET email=? WHERE id=? AND email<>?", address, p, address).RowsAffected()
 			must(err)
 			if changed != 0 {
-				revokeClientAccess(q, p)
+				revokeClientAccessPermanently(q, p)
 			}
 		}
 		audit(q, p, s.Name, "Paramètres du projet", "Modifiés par l’administration")

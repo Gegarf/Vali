@@ -7,6 +7,9 @@
 - Filtres de projets intégrés à la navigation latérale et cinq accès rapides mémorisés localement.
 - Présentation modernisée des états d’accès client, de la copie du lien et des confirmations de partage.
 - Envoi d’e-mails et relances centralisés sur la fiche projet, avec historique et indicateurs de dernier envoi.
+- Lien client créé automatiquement avec chaque projet ; les états « Pas encore partagé », « Accès actif » et « Accès coupé » sont désormais distincts.
+- La coupure puis le rétablissement de l’accès réutilisent la même URL ; seule la régénération du lien ou le changement d’e-mail du client révoquent définitivement les anciens liens. Migration SQLite 002.
+- L’export du projet est disponible dans ses paramètres et l’en-tête administrateur occupe toute la largeur, jusqu’au bord gauche de l’écran.
 
 ## 1.1.1 — Statut de fin de relecture
 

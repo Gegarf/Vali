@@ -1,4 +1,4 @@
-import type { ProjectSummary, State } from "./types";
+import type { Project, ProjectSummary, ShareState, State } from "./types";
 
 function $(s: "#dialog"): HTMLDialogElement;
 
@@ -291,6 +291,10 @@ async function api<T = { ok: boolean }>(
 
 function isAdmin() {
   return state.auth?.role === "admin" && !previewing();
+}
+
+function projectShareState(project: Project): ShareState {
+  return project.share_state ?? (project.access_enabled ? "active" : "cut");
 }
 
 function clientPage() {
@@ -591,7 +595,7 @@ function shell(content: string, crumb = "", view = "dashboard") {
       "</div>";
   const admin = isAdmin();
   app.innerHTML =
-    '<div class="shell"><aside class="sidebar">' +
+    '<div class="shell' + (admin ? " studio-shell" : "") + '"><aside class="sidebar">' +
     (admin ? "" : brand(true)) +
     sidebar +
     '</aside><div class="content"><header class="topbar"><div class="topbar-leading">' +
@@ -735,6 +739,7 @@ export {
   previewProject,
   previewURL,
   previewing,
+  projectShareState,
   setPortalName,
   setStudioName,
   studioName,

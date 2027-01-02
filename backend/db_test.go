@@ -114,21 +114,21 @@ func TestInitialPasswordSetup(t *testing.T) {
 func TestVersionedMigrations(t *testing.T) {
 	db := initDB(Config{DataDir: t.TempDir(), AdminPassword: "Mot-de-passe-Test-2026"})
 	defer db.Close()
-	if databaseVersion(db) != 1 || databaseApplicationID(db) != applicationID {
+	if databaseVersion(db) != schemaVersion || databaseApplicationID(db) != applicationID {
 		t.Fatal("schéma initial non identifié")
 	}
 	run(db, "INSERT INTO settings VALUES('portal_name','Portail test')")
 	scripts := append(append([]string{}, schemaMigrations...), "ALTER TABLE projects ADD COLUMN reference TEXT NOT NULL DEFAULT ''", "SQL incorrect")
 	failed := func() (failed bool) {
 		defer func() { failed = recover() != nil }()
-		transact(db, func(q Store) any { applyMigrations(q, 1, scripts); return nil })
+		transact(db, func(q Store) any { applyMigrations(q, schemaVersion, scripts); return nil })
 		return false
 	}()
-	if !failed || databaseVersion(db) != 1 || first(db, "SELECT 1 FROM pragma_table_info('projects') WHERE name='reference'") != nil {
+	if !failed || databaseVersion(db) != schemaVersion || first(db, "SELECT 1 FROM pragma_table_info('projects') WHERE name='reference'") != nil {
 		t.Fatal("migration partielle après échec")
 	}
-	transact(db, func(q Store) any { applyMigrations(q, 1, scripts[:2]); return nil })
-	if databaseVersion(db) != 2 || first(db, "SELECT 1 FROM pragma_table_info('projects') WHERE name='reference'") == nil || portalName(db) != "Portail test" {
+	transact(db, func(q Store) any { applyMigrations(q, schemaVersion, scripts[:len(scripts)-1]); return nil })
+	if databaseVersion(db) != schemaVersion+1 || first(db, "SELECT 1 FROM pragma_table_info('projects') WHERE name='reference'") == nil || portalName(db) != "Portail test" {
 		t.Fatal("migration ou conservation des données incorrecte")
 	}
 }
