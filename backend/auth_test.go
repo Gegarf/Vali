@@ -53,3 +53,39 @@ func TestAdminLoginRateLimit(t *testing.T) {
 		})
 	}
 }
+
+func TestPasswordAndHash(t *testing.T) {
+	hash := hashPassword("Mot-de-passe-Test-2026")
+	if !verifyPassword("Mot-de-passe-Test-2026", hash) || verifyPassword("faux", hash) || verifyPassword("x", "invalid") {
+		t.Fatal("vérification incorrecte")
+	}
+}
+
+func TestInitialPasswordAndPersistence(t *testing.T) {
+	data := t.TempDir()
+	db := initDB(Config{DataDir: data})
+	h := str(one(db, "SELECT value FROM settings WHERE key='admin_hash'")["value"])
+	if h != "" {
+		t.Fatal("un mot de passe existe avant l'initialisation")
+	}
+	db.Close()
+	db = initDB(Config{DataDir: data, AdminPassword: "Mot-de-passe-Initial-Perso-2026"})
+	if str(one(db, "SELECT value FROM settings WHERE key='admin_hash'")["value"]) != "" {
+		t.Fatal("la configuration a modifié une base existante")
+	}
+	changed := hashPassword("Mot-de-passe-Personnalise-2026")
+	run(db, "UPDATE settings SET value=? WHERE key='admin_hash'", changed)
+	db.Close()
+	db = initDB(Config{DataDir: data})
+	defer db.Close()
+	current := str(one(db, "SELECT value FROM settings WHERE key='admin_hash'")["value"])
+	if current != changed {
+		t.Fatal("le mot de passe personnalisé a été réinitialisé")
+	}
+	custom := initDB(Config{DataDir: t.TempDir(), AdminPassword: "Mot-de-passe-Initial-Perso-2026"})
+	defer custom.Close()
+	override := str(one(custom, "SELECT value FROM settings WHERE key='admin_hash'")["value"])
+	if !verifyPassword("Mot-de-passe-Initial-Perso-2026", override) {
+		t.Fatal("surcharge ADMIN_PASSWORD incorrecte")
+	}
+}

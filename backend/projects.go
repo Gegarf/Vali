@@ -96,11 +96,11 @@ func (a *App) createProject(w http.ResponseWriter, r *http.Request) any {
 	}
 	name, mail := clean(b["name"], 160), email(b["email"])
 	return transact(a.db, func(q Store) any {
-		p := insert(q, "INSERT INTO projects(name,email,created_at) VALUES(?,?,?)", name, mail, now())
+		p := insert(q, "INSERT INTO projects(name,email,created_at,access_enabled,share_started) VALUES(?,?,?,1,1)", name, mail, now())
 		audit(q, p, s.Name, "Création du projet", name)
 		result := a.shareClientLink(q, p, a.cfg.requestURL(r))
 		result["id"] = p
-		result["share_state"] = "never"
+		result["share_state"] = "active"
 		return result
 	})
 }

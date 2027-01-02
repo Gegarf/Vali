@@ -43,6 +43,22 @@ type jsonHandler func(http.ResponseWriter, *http.Request) any
 
 func ok() Row { return Row{"ok": true} }
 
+// Call under a.mu when resolving the root for an active request.
+func (a *App) rootDir() string {
+	if a.dataRoot != "" {
+		return a.dataRoot
+	}
+	return a.cfg.DataDir
+}
+
+// Work files live apart from the active data so cleanups never interrupt a
+// transfer in progress.
+func workDir(root string) string {
+	dir := filepath.Join(root, ".work")
+	must(os.MkdirAll(dir, 0700))
+	return dir
+}
+
 // Read JSON request bodies before taking any application lock.
 func bufferJSON(w http.ResponseWriter, r *http.Request) {
 	const limit = 1 << 20
@@ -197,8 +213,6 @@ func (a *App) handler() http.Handler {
 	m.HandleFunc("GET /projet", serveIndex)
 	m.HandleFunc("GET /projets/{id}", serveIndex)
 	m.HandleFunc("GET /documents/{id}", serveIndex)
-	m.HandleFunc("GET /parametres", serveIndex)
-	m.HandleFunc("GET /a-propos", serveIndex)
 	m.HandleFunc("GET /r/{token}", a.redeemClientLink)
 	assets := http.FileServer(http.FS(web))
 	m.HandleFunc("GET /assets/", func(w http.ResponseWriter, r *http.Request) {
@@ -222,7 +236,7 @@ func (a *App) handler() http.Handler {
 	})
 	return a.recoverHTTP(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, pattern := m.Handler(r)
-		if pattern != "" && pattern != "POST /api/settings/import" && pattern != "POST /api/phases/{id}/documents" &&
+		if pattern != "" && pattern != "POST /api/phases/{id}/documents" &&
 			(r.Method == http.MethodPost || r.Method == http.MethodPatch || r.Method == http.MethodDelete) {
 			bufferJSON(w, r)
 		}

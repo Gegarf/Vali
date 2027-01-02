@@ -3,6 +3,7 @@ import type {
   Notification,
   Phase,
   Project,
+  ProjectBase,
   ProjectSummary,
   ReviewAlert,
 } from "./types";
@@ -27,7 +28,6 @@ import {
   form,
   icon,
   isAdmin,
-  projectIcon,
   modal,
   pill,
   previewURL,
@@ -38,7 +38,8 @@ import {
   state,
   toast,
 } from "./core";
-import { closePDF, openDoc } from "./viewer";
+import { closePDF } from "./viewer";
+import { artPicker, projectArt, setProjectArt } from "./art";
 import {
   communicationBar,
   refreshCommunicationBar,
@@ -111,7 +112,7 @@ async function refreshReviewAlerts() {
           )
         : "";
     if (changed && state.view === "dashboard" && $("#projectsList"))
-      renderProjects($("#projectSearch").value);
+      renderProjects();
     else if (changed) updateProjectNavigation();
   } catch {
   } finally {
@@ -138,7 +139,7 @@ function reviewAlertsModal() {
             btn(
               "open-alert-doc",
               "Ouvrir la relecture",
-              "file",
+              "plan",
               "small",
               'data-id="' + r.document_id + '"',
             ) +
@@ -151,10 +152,40 @@ function reviewAlertsModal() {
 
 let projectFilter = "all";
 
+const projectViewKey = "vali-project-view";
+let projectView = "grid";
+try {
+  if (localStorage.getItem(projectViewKey) === "list") projectView = "list";
+} catch {
+  // Le mode grille reste le défaut sans stockage local.
+}
+
+function viewToggleLabel() {
+  return projectView === "list" ? "Afficher en grille" : "Afficher en liste";
+}
+
+function syncViewToggle() {
+  const toggle = $(".view-toggle");
+  if (!toggle) return;
+  toggle.innerHTML = icon(projectView === "list" ? "grid" : "list");
+  toggle.title = viewToggleLabel();
+  toggle.setAttribute("aria-label", viewToggleLabel());
+}
+
+function toggleProjectView() {
+  projectView = projectView === "list" ? "grid" : "list";
+  try {
+    localStorage.setItem(projectViewKey, projectView);
+  } catch {
+    // Le choix reste en mémoire sans stockage local.
+  }
+  renderProjects();
+}
+
 async function dashboard(category?: string) {
-  if (category && state.view === "dashboard" && $("#projectSearch")) {
+  if (category && state.view === "dashboard" && $("#projectsList")) {
     projectFilter = category;
-    renderProjects($("#projectSearch").value);
+    renderProjects();
     return;
   }
   const token = ++state.navigationToken;
@@ -168,13 +199,17 @@ async function dashboard(category?: string) {
     btn("new-project", "Nouveau projet", "plus", "primary") +
     '</div><div class="metrics" id="projectMetrics">' +
     dashboardMetrics() +
-    '</div><div class="section-head"><h2 id="projectsHeading">Tous les projets</h2><div class="row"><div class="search">' +
-    icon("search") +
-    '<input id="projectSearch" placeholder="Rechercher un projet" aria-label="Rechercher"></div></div></div><div id="projectsList"></div>';
+    '</div><div class="section-head"><h2 id="projectsHeading">Tous les projets</h2><div class="row">' +
+    btn(
+      "toggle-project-view",
+      "",
+      projectView === "list" ? "grid" : "list",
+      "icon view-toggle",
+      'title="' + viewToggleLabel() + '" aria-label="' + viewToggleLabel() + '"',
+    ) +
+    '</div></div><div id="projectsList"></div>';
   shell(content, "<strong>Projets</strong>", "dashboard");
   renderProjects();
-  $("#projectSearch").oninput = (e) =>
-    renderProjects((e.target as HTMLInputElement).value);
 }
 
 function dashboardMetrics() {
@@ -185,7 +220,7 @@ function dashboardMetrics() {
       [
         "Documents partagés",
         projects.reduce((total, p) => total + p.documents, 0),
-        "file",
+        "plan",
       ],
       [
         "Remarques",
@@ -224,7 +259,7 @@ async function refreshProjectView() {
     if (JSON.stringify(projects) === JSON.stringify(previous)) return;
     state.projects = projects;
     $("#projectMetrics").innerHTML = dashboardMetrics();
-    renderProjects($("#projectSearch").value);
+    renderProjects();
   } else if (view === "project" && state.project) {
     const previous = state.project;
     const project = await api<Project>("/projects/" + previous.id);
@@ -242,50 +277,93 @@ async function refreshProjectView() {
   }
 }
 
-function renderProjects(q = "") {
+function renderProjects() {
   const filter = projectFilter;
-  updateProjectNavigation(filter, q);
+  updateProjectNavigation(filter);
   renderRecentProjects();
-  const projects = filteredProjects(filter, q);
+  syncViewToggle();
+  const projects = filteredProjects(filter);
   $("#projectsList").innerHTML = projects.length
-    ? '<div class="cards">' +
-      projects
-        .map((p) => {
-          const pending = reviewsByProject.get(p.id) ?? 0;
-          return (
-            '<button class="proj" data-action="open-project" data-id="' +
-            p.id +
-            '"><div class="proj-visual">' +
-            projectIcon() +
-            '</div><div class="proj-body"><div class="spread"><h3>' +
-            es(p.name) +
-            "</h3>" +
-            (pending
-              ? '<span class="review-project-badge">' +
-                icon("bell") +
-                count(pending, "retour client", "retours clients") +
-                "</span>"
-              : "") +
-            '</div><div class="proj-stats"><span>' +
-            count(p.phases, "phase") +
-            "</span><span>" +
-            count(p.documents, "PDF", "PDF") +
-            "</span><span>" +
-            count(p.comments, "remarque") +
-            "</span></div></div></button>"
-          );
-        })
-        .join("") +
-      "</div>"
+    ? projectView === "list"
+      ? projectRowsHTML(projects)
+      : projectCardsHTML(projects)
     : empty(
-        q || filter !== "all" ? "Aucun résultat" : "Votre premier projet",
-        q || filter !== "all"
-          ? "Essayez une autre recherche."
+        filter !== "all" ? "Aucun résultat" : "Votre premier projet",
+        filter !== "all"
+          ? "Aucun projet ne correspond à ce filtre."
           : "Créez un projet pour préparer ses phases et partager vos premiers PDF.",
-        q || filter !== "all"
+        filter !== "all"
           ? ""
           : btn("new-project", "Créer un projet", "plus", "primary"),
       );
+}
+
+function pendingBadge(p: ProjectSummary) {
+  const pending = reviewsByProject.get(p.id) ?? 0;
+  return pending
+    ? '<span class="review-project-badge">' +
+        icon("bell") +
+        count(pending, "retour client", "retours clients") +
+        "</span>"
+    : "";
+}
+
+function projectCardsHTML(projects: ProjectSummary[]) {
+  return (
+    '<div class="cards">' +
+    projects
+      .map(
+        (p) =>
+          '<button class="proj" data-action="open-project" data-id="' +
+          p.id +
+          '"><div class="proj-visual">' +
+          projectArt(p.id, "grid") +
+          '<div class="geometry"></div></div><div class="proj-body"><div class="spread"><h3>' +
+          es(p.name) +
+          "</h3>" +
+          pendingBadge(p) +
+          '</div><div class="proj-stats"><span>' +
+          count(p.phases, "phase") +
+          "</span><span>" +
+          count(p.documents, "PDF", "PDF") +
+          "</span><span>" +
+          count(p.comments, "remarque") +
+          "</span>" +
+          accessBadge(p) +
+          "</div></div></button>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+
+function projectRowsHTML(projects: ProjectSummary[]) {
+  return (
+    '<div class="proj-rows">' +
+    projects
+      .map(
+        (p) =>
+          '<button class="proj-row" data-action="open-project" data-id="' +
+          p.id +
+          '"><span class="proj-row-main">' +
+          projectArt(p.id, "row") +
+          '<span class="proj-row-name"><strong>' +
+          es(p.name) +
+          "</strong>" +
+          pendingBadge(p) +
+          '</span></span><span class="proj-row-info">' +
+          count(p.phases, "phase") +
+          " · " +
+          count(p.documents, "PDF", "PDF") +
+          " · " +
+          count(p.comments, "remarque") +
+          '</span><span class="proj-row-access">' +
+          accessBadge(p) +
+          "</span></button>",
+      )
+      .join("") +
+    "</div>"
+  );
 }
 
 function previewClient(id: number) {
@@ -318,14 +396,16 @@ function renderProject() {
     phases = p.phases;
   const docs = phases.reduce((total, f) => total + f.documents.length, 0);
   let content =
-    '<div class="page-head"><div><div class="eyebrow">Projet</div><h1>' +
+    '<div class="page-head"><div class="row proj-head-main">' +
+    projectArt(p.id, "head") +
+    "<div><div class=\"eyebrow\">Projet</div><h1>" +
     es(p.name) +
     "</h1><p>" +
     (admin ? "" : es(p.email) + " · ") +
     count(docs, "document") +
-    '</p></div><div class="row">' +
+    '</p></div></div><div class="row">' +
     (admin
-      ? accessBadge(true) +
+      ? accessBadge(state.project!, true) +
         accessButton() +
         (p.access_enabled
           ? btn(
@@ -469,7 +549,7 @@ function phaseHTML(f: Phase) {
               '<div class="doc-row" role="button" tabindex="0" data-action="open-doc" data-id="' +
               d.id +
               '"><div class="doc-icon">' +
-              icon("file") +
+              icon("plan") +
               '</div><div class="doc-info"><strong>' +
               es(d.name) +
               "</strong><small>" +
@@ -529,8 +609,11 @@ async function newProject() {
   );
 }
 
-function accessBadge(interactive = false) {
-  const shareState = projectShareState(state.project!);
+function accessBadge(
+  project: ProjectBase & { access_enabled?: number },
+  interactive = false,
+) {
+  const shareState = projectShareState(project);
   const label =
     shareState === "never"
       ? "Pas encore partagé"
@@ -592,7 +675,7 @@ function accessModal(link?: string) {
   }
   modal(
     "Accès client",
-    `<div class="stack client-access">${accessBadge()}${details}</div>`,
+    `<div class="stack client-access">${accessBadge(state.project!)}${details}</div>`,
   );
 }
 
@@ -660,12 +743,15 @@ function projectEdit() {
     form(
       field("name", "Nom du projet", p.name, "required") +
         field("email", "E-mail du client", p.email, 'required type="email"') +
+        artPicker(p.id) +
         '<div class="rule"></div>' +
         exportLink("/projects/" + p.id + "/export", "Exporter le projet") +
         btn("delete-project", "Supprimer le projet", "trash", "danger"),
     ),
     async (f) => {
       const v = Object.fromEntries(f);
+      const art = String(f.get("art") ?? "");
+      delete v.art;
       if (
         String(v.email).trim() !== p.email &&
         !confirm(
@@ -678,6 +764,7 @@ function projectEdit() {
         return;
       }
       await api("/projects/" + p.id, "PATCH", v);
+      setProjectArt(p.id, art === "" ? null : Number(art));
       dialog.close();
       await openProject(p.id);
       toast("Projet mis à jour.");
@@ -836,7 +923,7 @@ function uploadModal(id: number, dropped?: FileList) {
       dialog.addEventListener("cancel", preventClose);
       progress.hidden = false;
       try {
-        const result = await uploadPDF(
+        await uploadPDF(
           "/phases/" + id + "/documents",
           data,
           (percent) => (progress.value = percent),
@@ -844,7 +931,6 @@ function uploadModal(id: number, dropped?: FileList) {
         dialog.close();
         await openProject(state.project!.id);
         toast("PDF ajouté.");
-        await openDoc(result.id);
       } finally {
         buttons.forEach((b) => (b.disabled = false));
         dialog.removeEventListener("cancel", preventClose);
@@ -1038,5 +1124,6 @@ export {
   renderProject,
   reviewAlertsModal,
   shareProject,
+  toggleProjectView,
   uploadModal,
 };

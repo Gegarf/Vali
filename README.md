@@ -45,11 +45,11 @@ Variables facultatives dans `.env` :
 
 ## Utilisation et maintenance
 
-- **Projets** — ajoutez les phases et leurs PDF (50 Mo par document). Configurez SMTP dans les paramètres pour envoyer les notifications à la demande.
-- **Paramètres → Données du portail** — exportez ou restaurez SQLite, les PDF, la configuration SMTP et la clé de partage. Gardez l’archive privée. Un import remplace les données et révoque les sessions.
-- **À propos** — consultez les versions du logiciel et du schéma SQLite, ainsi que la part du volume occupée par les fichiers actifs de Vali.
+- **Projets** — ajoutez les phases et leurs PDF (50 Mo par document). Configurez SMTP depuis le menu utilisateur (E-mail) pour envoyer les notifications à la demande.
+- **Menu utilisateur** (en haut à droite) — paramètres du portail (nom, organisation, logo), mot de passe administrateur, e-mails (SMTP, test d'envoi, modèles) et à propos (versions, stockage).
+- **Sauvegardes** — gérées extérieurement via Docker : le volume `data` contient SQLite, les PDF, la configuration SMTP et la clé de partage.
 
-Le volume Docker `data` conserve les données. Pour mettre à jour, sélectionnez au besoin un nouveau `IMAGE_TAG`, puis exécutez `docker compose pull` et `docker compose up -d --wait`. Vali accepte les bases et archives compatibles à partir de la version 1.0.0.
+Le volume Docker `data` conserve les données. Pour mettre à jour, sélectionnez au besoin un nouveau `IMAGE_TAG`, puis exécutez `docker compose pull` et `docker compose up -d --wait`. Vali accepte les bases compatibles à partir de la version 1.0.0.
 
 [Changelog](CHANGELOG.md) · [Licences des dépendances](THIRD_PARTY_LICENSES/README.md)
 

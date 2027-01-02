@@ -1,15 +1,10 @@
 package main
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -101,105 +96,6 @@ func TestJSONBodyDoesNotHoldApplicationLocks(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader(strings.Repeat(" ", (1<<20)+1)))
 	r.ContentLength = -1
 	runTestRequest(t, h, r, 413)
-}
-
-func TestArchiveTransfersAndSessionRecheck(t *testing.T) {
-	a, h := newHTTPTestApp(t)
-	login := func() (*http.Cookie, string) {
-		r := httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader(`{"password":"Mot-de-passe-Test-2026"}`))
-		w := runTestRequest(t, h, r, 200)
-		var session Session
-		must(json.Unmarshal(w.Body.Bytes(), &session))
-		return w.Result().Cookies()[0], session.CSRF
-	}
-	cookie, csrf := login()
-	request := func(method, path string, body io.Reader) *http.Request {
-		r := httptest.NewRequest(method, path, body)
-		r.AddCookie(cookie)
-		r.Header.Set("X-CSRF-Token", csrf)
-		r.Header.Set("X-Vali-Confirmation", "IMPORTER")
-		return r
-	}
-	t.Run("téléchargement préparé réservé à la session", func(t *testing.T) {
-		w := runTestRequest(t, h, request(http.MethodGet, "/api/settings/export?prepare=1", nil), 200)
-		var prepared struct{ URL string }
-		must(json.Unmarshal(w.Body.Bytes(), &prepared))
-		if !strings.HasPrefix(prepared.URL, "/api/downloads/") {
-			t.Fatalf("Lien de téléchargement inattendu : %q", prepared.URL)
-		}
-		runTestRequest(t, h, httptest.NewRequest(http.MethodGet, prepared.URL, nil), 401)
-		other, _ := login()
-		r := httptest.NewRequest(http.MethodGet, prepared.URL, nil)
-		r.AddCookie(other)
-		runTestRequest(t, h, r, 404)
-		file := runTestRequest(t, h, request(http.MethodGet, prepared.URL, nil), 200)
-		if file.Header().Get("Content-Type") != "application/gzip" || file.Body.Len() == 0 {
-			t.Fatal("Archive préparée manquante")
-		}
-		runTestRequest(t, h, request(http.MethodGet, prepared.URL, nil), 404)
-	})
-	checkAvailable := func() {
-		runTestRequest(t, h, httptest.NewRequest(http.MethodGet, "/health", nil), 200)
-		runTestRequest(t, h, request(http.MethodGet, "/api/settings/storage", nil), 200)
-		runTestRequest(t, h, request(http.MethodGet, "/api/settings/export", nil), 409)
-		ctx, cancel := context.WithCancel(context.Background())
-		cancel()
-		a.fileDeletionWorker(ctx)
-	}
-	var archive []byte
-	t.Run("export", func(t *testing.T) {
-		w := &blockedResponse{httptest.NewRecorder(), make(chan struct{}), make(chan struct{})}
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			h.ServeHTTP(w, request(http.MethodGet, "/api/settings/export", nil))
-		}()
-		defer func() {
-			close(w.release)
-			awaitTestSignal(t, done)
-		}()
-		awaitTestSignal(t, w.started)
-		checkAvailable()
-		matches, err := filepath.Glob(filepath.Join(a.dataRoot, ".archive-*", "vali.tar.gz"))
-		if err != nil || len(matches) != 1 {
-			t.Fatal("Archive en cours introuvable")
-		}
-		archive, err = os.ReadFile(matches[0])
-		must(err)
-	})
-	r := request(http.MethodPost, "/api/settings/import", bytes.NewReader(archive))
-	r.Header.Del("X-CSRF-Token")
-	runTestRequest(t, h, r, 403)
-
-	t.Run("import avec révocation en cours de transfert", func(t *testing.T) {
-		b := &blockedRequestBody{bytes.NewReader(archive), make(chan struct{}), make(chan struct{})}
-		r := request(http.MethodPost, "/api/settings/import", b)
-		w := httptest.NewRecorder()
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			h.ServeHTTP(w, r)
-		}()
-		defer func() {
-			close(b.release)
-			awaitTestSignal(t, done)
-			if w.Code != 401 {
-				t.Errorf("Bascule attendue refusée, réponse %d : %s", w.Code, w.Body)
-			}
-		}()
-		awaitTestSignal(t, b.started)
-		checkAvailable()
-		runTestRequest(t, h, request(http.MethodPost, "/api/logout", nil), 200)
-	})
-	if activeDataDir(a.dataRoot) != a.dataRoot {
-		t.Fatal("Des données ont été remplacées après révocation.")
-	}
-	cookie, csrf = login()
-	runTestRequest(t, h, request(http.MethodPost, "/api/settings/import", bytes.NewReader(archive)), 200)
-	runTestRequest(t, h, request(http.MethodGet, "/api/settings/storage", nil), 401)
-	if activeDataDir(a.dataRoot) == a.dataRoot {
-		t.Fatal("L’import valide n’a pas basculé.")
-	}
 }
 
 func TestLastMailFailureIsAdminOnly(t *testing.T) {

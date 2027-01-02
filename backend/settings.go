@@ -123,7 +123,7 @@ func (a *App) registerSettings(m *http.ServeMux) {
 				fail(409, "L’accès client est coupé.")
 			}
 			if a.cfg.smtpSettings().Host == "" {
-				bad("Configurez SMTP dans les paramètres avant d’envoyer un e-mail.")
+				bad("Configurez SMTP dans le menu E-mail avant d’envoyer un e-mail.")
 			}
 			if a.cfg.PublicURL == "" {
 				bad("Configurez l’adresse publique du portail (PUBLIC_URL) avant d’envoyer un e-mail.")
@@ -172,8 +172,6 @@ func (a *App) registerSettings(m *http.ServeMux) {
 	})
 	m.HandleFunc("GET /api/settings/version", a.checkVersion)
 	a.route(m, "GET /api/settings/storage", a.getStorage)
-	m.HandleFunc("GET /api/settings/export", a.exportData)
-	m.HandleFunc("POST /api/settings/import", a.importData)
 }
 
 func (a *App) getStorage(w http.ResponseWriter, r *http.Request) any {

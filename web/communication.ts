@@ -27,12 +27,12 @@ function communicationBar(project: Project) {
     '</strong><small id="communicationLastSend">Chargement des envois…</small>' +
     '<small id="communicationLastReminder" hidden></small></div>' +
     '<div class="communication-actions">' +
-    btn("communication-send", "Envoyer un e-mail", "mail", "small primary") +
-    btn("communication-remind", "Relancer", "bell", "small communication-remind") +
     '<button type="button" class="btn small communication-history" data-action="project-mail">' +
     icon("clock") +
     "<span>Historique</span>" +
     '<span id="communicationHistoryCount">(0)</span></button>' +
+    btn("communication-remind", "Relancer", "bell", "small communication-remind") +
+    btn("communication-send", "Envoyer un e-mail", "mail", "small primary") +
     "</div></section>";
 }
 

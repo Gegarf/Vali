@@ -7,6 +7,7 @@ import {
   btn,
   date,
   dialog,
+  documentsNavigation,
   es,
   exportLink,
   field,
@@ -108,6 +109,11 @@ function closePDF() {
 }
 
 async function openDoc(id: number, knownProject?: Project) {
+  // Inutile de recharger le document déjà affiché ; annule toute navigation en cours.
+  if (state.view === "viewer" && state.doc?.id === id && state.pdf) {
+    state.navigationToken++;
+    return;
+  }
   const navigation = ++state.navigationToken;
   const doc = await api<Doc>("/documents/" + id);
   if (navigation !== state.navigationToken) return;
@@ -117,7 +123,6 @@ async function openDoc(id: number, knownProject?: Project) {
       : await api<Project>("/projects/" + doc.project_id);
   if (navigation !== state.navigationToken) return;
   closePDF();
-  if (isAdmin() && window.innerWidth <= 820) setDocumentSidebar(false);
   const token = state.renderToken;
   state.doc = doc;
   state.project = project;
@@ -164,55 +169,26 @@ async function openDoc(id: number, knownProject?: Project) {
   }
 }
 
-function viewerSidebar() {
-  const phases = state.project!.phases;
-  return (
-    phases
-      .map(
-        (f) =>
-          '<div class="viewer-group"><div class="viewer-group-title">' +
-          String(f.position).padStart(2, "0") +
-          " · " +
-          es(f.name) +
-          "</div>" +
-          f.documents
-            .map(
-              (d) =>
-                '<button class="viewer-doc ' +
-                (d.id === state.doc!.id ? "current" : "") +
-                '" data-action="open-doc" data-id="' +
-                d.id +
-                '">' +
-                icon("file") +
-                "<span>" +
-                es(d.name) +
-                "</span></button>",
-            )
-            .join("") +
-          "</div>",
-      )
-      .join("")
-  );
-}
-
 function viewerNavigation() {
   const documentsLabel = documentsOpen
     ? "Masquer les documents"
     : "Afficher les documents";
   return (
-    btn(
-      "toggle-documents",
-      isAdmin() ? "Documents" : "",
-      "folder",
-      "icon viewer-documents-toggle",
-      'title="' +
-        documentsLabel +
-        '" aria-label="' +
-        documentsLabel +
-        '" aria-controls="viewerDocuments" aria-expanded="' +
-        documentsOpen +
-        '"',
-    ) +
+    (isAdmin()
+      ? ""
+      : btn(
+          "toggle-documents",
+          "",
+          "folder",
+          "icon viewer-documents-toggle",
+          'title="' +
+            documentsLabel +
+            '" aria-label="' +
+            documentsLabel +
+            '" aria-controls="viewerDocuments" aria-expanded="' +
+            documentsOpen +
+            '"',
+        )) +
     viewerBreadcrumb()
   );
 }
@@ -442,9 +418,13 @@ function renderViewer() {
     (documentsOpen ? " documents-open" : "") +
     '">' +
     documentPicker() +
-    '<div class="viewer-layout"><aside class="viewer-side" id="viewerDocuments">' +
-    viewerSidebar() +
-    '</aside><section class="viewer-center"><div class="toolbar"><div class="row">' +
+    '<div class="viewer-layout">' +
+    (isAdmin()
+      ? ""
+      : '<aside class="viewer-side" id="viewerDocuments">' +
+        documentsNavigation() +
+        "</aside>") +
+    '<section class="viewer-center"><div class="toolbar"><div class="row">' +
     btn("prev-page", "", "left", "icon", 'aria-label="Page précédente"') +
     '<div class="pager"><input id="pageInput" type="number" min="1" max="' +
     state.doc!.pages +

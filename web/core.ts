@@ -1,11 +1,12 @@
-import type { Project, ProjectSummary, ShareState, State } from "./types";
+import type { ProjectBase, ProjectSummary, ShareState, State } from "./types";
+import { projectArt } from "./art";
 
 function $(s: "#dialog"): HTMLDialogElement;
 
 function $(s: "#loginForm"): HTMLFormElement;
 
 function $(
-  s: "#projectSearch" | "#pageInput" | "#commentBody",
+  s: "#pageInput" | "#commentBody",
 ): HTMLInputElement;
 
 function $(s: string): HTMLElement;
@@ -89,26 +90,23 @@ const es = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => htmlEntities[c]);
 
 const paths = {
-  panel:
-    '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m7-11-3 3 3 3"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
-  recent: '<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
   folder:
     '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  list: '<path d="M4 6h2m3 0h11M4 12h2m3 0h11M4 18h2m3 0h11"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
   settings:
-    '<path d="m9 3 6 0 1 4 3 1 3 4-3 4-3 1-1 4H9l-1-4-3-1-3-4 3-4 3-1z"/><circle cx="12" cy="12" r="3"/>',
+    '<path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
   logout:
     '<path d="M10 17l5-5-5-5m5 5H3m10-9h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   send: '<path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/>',
-  search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',
-  file: '<path d="M6 3h8l4 4v14H6zM14 3v5h5M9 13h6m-6 4h6"/>',
+  plan: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M15 4v8h6M3 12h6v8"/>',
   message:
     '<path d="M21 11a8 8 0 0 1-8 8H5l-3 3v-8a8 8 0 0 1 8-11h3a8 8 0 0 1 8 8Z"/>',
   chevron: '<path d="m9 18 6-6-6-6"/>',
@@ -128,7 +126,6 @@ const paths = {
   refresh:
     '<path d="M20 6v6h-6M4 18v-6h6M4 12A8 8 0 0 1 18 6l2 6M20 12A8 8 0 0 1 6 18l-2-6"/>',
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
 };
 
 function icon(n: string, className = "") {
@@ -139,10 +136,6 @@ function icon(n: string, className = "") {
     ((paths as Record<string, string>)[n] || "") +
     "</svg></span>"
   );
-}
-
-function projectIcon() {
-  return icon("folder", "project-icon");
 }
 
 function btn(action: string, label: string, ic = "", cls = "", extra = "") {
@@ -317,7 +310,9 @@ function isAdmin() {
   return state.auth?.role === "admin" && !previewing();
 }
 
-function projectShareState(project: Project): ShareState {
+function projectShareState(
+  project: ProjectBase & { access_enabled?: number },
+): ShareState {
   return project.share_state ?? (project.access_enabled ? "active" : "cut");
 }
 
@@ -457,6 +452,24 @@ function setPageTitle(name = "") {
     [name, portalName, studioName].filter(Boolean).join(" — ") || "Vali";
 }
 
+// Répercute une identité enregistrée sans quitter la page courante.
+function applyIdentity(portal: string, studio: string) {
+  setPortalName(portal);
+  setStudioName(studio);
+  for (const el of document.querySelectorAll(".brand-name"))
+    el.innerHTML =
+      es(portal) + '<span class="brand-sub">Espace de validation</span>';
+  for (const img of document.querySelectorAll<HTMLImageElement>("img.studio-logo"))
+    img.alt = studio || "Vali";
+  setPageTitle(
+    state.view === "project"
+      ? state.project?.name || ""
+      : state.view === "viewer"
+        ? state.doc?.name || ""
+        : "",
+  );
+}
+
 const projectFilters = [
   ["all", "Mes projets", "folder"],
   ["studio", "Retour client", "message"],
@@ -464,12 +477,8 @@ const projectFilters = [
 ] as const;
 const reviewsByProject = new Map<number, number>();
 
-function filteredProjects(filter: string, q: string) {
-  const normalize = (text: string) =>
-    text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-  const search = normalize(q);
+function filteredProjects(filter: string) {
   return state.projects.filter((p) => {
-    if (!normalize(p.name + " " + p.email).includes(search)) return false;
     switch (filter) {
       case "studio":
         return reviewsByProject.has(p.id);
@@ -518,12 +527,15 @@ function renderRecentProjects() {
   );
   if (projects.length !== recentProjects.length)
     saveRecentProjects(projects.map((p) => p.id));
-  const html = projects
+  // Affichage alphabétique : la récence ne pilote que l'appartenance à la
+  // liste, pour qu'ouvrir un projet ne le fasse pas remonter dans la liste.
+  const html = [...projects]
+    .sort((a, b) => a.name.localeCompare(b.name, "fr"))
     .map((p) => {
       const current =
         (state.view === "project" || state.view === "viewer") &&
         state.project?.id === p.id;
-      return `<button class="nav-btn${current ? " active" : ""}" data-action="open-project" data-id="${p.id}" title="${es(p.name)}" ${current ? 'aria-current="page"' : ""}>${projectIcon()}<span>${es(p.name)}</span></button>`;
+      return `<button class="nav-btn${current ? " active" : ""}" data-action="open-project" data-id="${p.id}" title="${es(p.name)}" ${current ? 'aria-current="page"' : ""}>${projectArt(p.id, "quick")}<span>${es(p.name)}</span></button>`;
     })
     .join("");
   const list = $("#recentList");
@@ -534,28 +546,16 @@ function renderRecentProjects() {
   if (!projects.length) list.textContent = "Aucun projet récent";
 }
 
-const sidebarKey = "vali.sidebar.collapsed";
 const desktop = matchMedia("(width > 820px)");
-let collapsed = false;
-try {
-  collapsed = localStorage.getItem(sidebarKey) === "true";
-} catch {
-  // Keep the choice in memory when storage is disabled.
-}
 
 function syncSidebar() {
   const sidebar = $("#studioSidebar");
   if (!sidebar) return;
-  const compact = desktop.matches && collapsed;
-  sidebar.closest(".shell")!.classList.toggle("collapsed", compact);
-  const toggle = $("#sidebarToggle");
-  toggle.title = compact ? "Déployer le menu" : "Réduire le menu";
-  toggle.setAttribute("aria-label", toggle.title);
-  toggle.setAttribute("aria-expanded", String(!compact));
-  $("#recentList").popover = compact ? "auto" : null;
   sidebar.popover = !desktop.matches ? "auto" : null;
-  const sandwich = $(".studio-sandwich");
-  sandwich?.setAttribute("aria-expanded", String(sidebar.matches(":popover-open")));
+  $(".studio-sandwich")?.setAttribute(
+    "aria-expanded",
+    String(sidebar.matches(":popover-open")),
+  );
 }
 
 desktop.addEventListener("change", syncSidebar);
@@ -563,30 +563,9 @@ desktop.addEventListener("change", syncSidebar);
 function bindSidebar() {
   if (!isAdmin()) return;
   syncSidebar();
-  const shell = $(".shell");
-  shell.addEventListener("transitionend", (event) => {
-    if (event.target === shell) shell.classList.remove("sidebar-changing");
-  });
-  $("#sidebarToggle").onclick = () => {
-    if (matchMedia("(prefers-reduced-motion: no-preference)").matches)
-      shell.classList.add("sidebar-changing");
-    collapsed = !collapsed;
-    syncSidebar();
-    try {
-      localStorage.setItem(sidebarKey, String(collapsed));
-    } catch {
-      // Navigation remains available without persistent storage.
-    }
-  };
-  $("#recentToggle").onclick = (event) => {
-    const top = (event.currentTarget as HTMLElement).getBoundingClientRect()
-      .top;
-    $("#recentList").style.top =
-      Math.max(8, Math.min(top, innerHeight - 250)) + "px";
-  };
   $("#studioSidebar").addEventListener("click", (event) => {
     if ((event.target as Element).closest("[data-action]"))
-      $("#studioSidebar:popover-open, #recentList:popover-open")?.hidePopover();
+      $("#studioSidebar:popover-open")?.hidePopover();
   });
   $("#studioSidebar").addEventListener("toggle", () => {
     $(".studio-sandwich")?.setAttribute(
@@ -597,38 +576,66 @@ function bindSidebar() {
   if (state.view !== "dashboard") void refreshNavigation().catch(() => {});
 }
 
-function appearanceAction() {
-  return '<div class="user-appearance" aria-label="Apparence — Mode clair">' +
-    icon("sun") +
-    "<span>Apparence</span><small>Mode clair</small></div>";
-}
-
-function accountActions(dropdown = false) {
+function accountActions() {
   const admin = isAdmin();
   const preview = previewing();
   const logoutAction = preview ? "leave-preview" : "logout";
   const logoutLabel = preview ? "Quitter l’aperçu" : "Se déconnecter";
+  const separator = '<div class="user-menu-separator" role="separator"></div>';
   const primary = admin
-    ? btn("settings", dropdown ? "Paramètres du portail" : "Paramètres", "settings", "", state.view === "settings" ? 'aria-current="page"' : "") +
-      (dropdown ? appearanceAction() : "") +
-      btn("about", "À propos de Vali", "info", "", state.view === "about" ? 'aria-current="page"' : "")
+    ? btn("identity", "Paramètres du portail", "settings") +
+      btn("admin-password", "Mot de passe", "lock") +
+      btn("email", "E-mail", "mail") +
+      separator +
+      btn("about", "À propos de Vali", "info") +
+      separator
     : btn("client-home", preview ? "Retour au projet" : "Mon projet", "folder") +
-      (dropdown ? appearanceAction() : "");
-  return (
-    primary +
-    (dropdown ? '<div class="user-menu-separator" role="separator"></div>' : "") +
-    btn(logoutAction, logoutLabel, "logout", "danger")
-  );
+      separator;
+  return primary + btn(logoutAction, logoutLabel, "logout", "danger");
 }
 
 function studioSidebar() {
+  const documents =
+    state.view === "viewer" && state.doc && state.project
+      ? '<section class="sidebar-documents">' + documentsNavigation() + "</section>"
+      : "";
   return `<aside class="sidebar" id="studioSidebar" aria-label="Menu du studio">
-    <div class="sidebar-head"><div class="side-label">PROJETS</div>
-      <button id="sidebarToggle" aria-controls="projectNav">${icon("panel")}</button>
-    </div>
+    <div class="side-label">PROJETS</div>
     ${projectNavigation()}
+    ${documents}
     <div class="studio-mobile-actions">${accountActions()}</div>
   </aside>`;
+}
+
+function documentsNavigation() {
+  const phases = state.project!.phases;
+  return phases
+    .map(
+      (f) =>
+        '<div class="viewer-group"><div class="viewer-group-title">' +
+        String(f.position).padStart(2, "0") +
+        " · " +
+        es(f.name) +
+        "</div>" +
+        f.documents
+          .map(
+            (d) =>
+              '<button class="viewer-doc ' +
+              (d.id === state.doc!.id ? "current" : "") +
+              '" data-action="open-doc" data-id="' +
+              d.id +
+              '" title="' +
+              es(d.name) +
+              '">' +
+              icon("plan") +
+              "<span>" +
+              es(d.name) +
+              "</span></button>",
+          )
+          .join("") +
+        "</div>",
+    )
+    .join("");
 }
 
 function projectNavigation() {
@@ -642,22 +649,19 @@ function projectNavigation() {
       </button>`,
       )
       .join("") +
-    '<section id="recentProjects"><div class="side-label">ACCÈS RAPIDE</div><button id="recentToggle" class="nav-btn" title="Accès rapide" aria-label="Accès rapide" popovertarget="recentList">' +
-    icon("recent") +
-    '</button><div id="recentList"></div></section></nav>'
+    '<section id="recentProjects"><div class="side-label">ACCÈS RAPIDE</div><div id="recentList"></div></section></nav>'
   );
 }
 
-function updateProjectNavigation(filter = "", q = "") {
+function updateProjectNavigation(filter = "") {
   for (const [key, label] of projectFilters) {
     const button = $('button[data-category="' + key + '"]');
     if (!button) continue;
     button.classList.toggle("active", key === filter);
     if (key === filter) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
-    const total = filteredProjects(key, q).length;
+    const total = filteredProjects(key).length;
     button.querySelector("small")!.textContent = String(total);
-    button.title = label + " (" + total + ")";
     if (key === filter)
       $("#projectsHeading").textContent =
         key === "all" ? "Tous les projets" : label;
@@ -692,7 +696,7 @@ function userMenu() {
     <div id="userActions" hidden>
       <div class="user-identity">${userAvatar(name)}<div class="user-identity-text"><strong>${es(displayName)}</strong><small>${es(secondary)}</small></div></div>
       <div class="user-menu-separator" role="separator"></div>
-      ${accountActions(true)}
+      ${accountActions()}
     </div>
   </div>`;
 }
@@ -700,12 +704,13 @@ function userMenu() {
 function shell(content: string, crumb = "", view = "dashboard") {
   state.view = view;
   if (view === "dashboard") showURL("/");
-  if (view === "settings") showURL("/parametres");
-  if (view === "about") showURL("/a-propos");
   const reader = view === "viewer";
   if (!reader) setPageTitle(view === "project" ? state.project!.name : "");
   const admin = isAdmin();
   const sidebar = admin ? studioSidebar() : "";
+  // Conserver le défilement de la barre à travers la reconstruction du DOM.
+  const previous = $("#studioSidebar");
+  const sidebarScroll = previous ? previous.scrollTop : 0;
   app.innerHTML =
     `<div class="shell studio-shell${reader ? " studio-viewer" : ""}${admin ? "" : " client-shell"}">` +
     sidebar +
@@ -725,6 +730,8 @@ function shell(content: string, crumb = "", view = "dashboard") {
     "</header>" +
     (reader ? content : '<div class="mainpad">' + content + "</div>") +
     "</div></div>";
+  const restored = $("#studioSidebar");
+  if (restored) restored.scrollTop = sidebarScroll;
   bindSidebar();
 }
 
@@ -742,11 +749,45 @@ function empty(title: string, body: string, button = "", ic = "folder") {
   );
 }
 
+let dialogSnapshot: string | null = null;
+
+function formSnapshot(): string | null {
+  const f = dialog.querySelector("form");
+  if (!f) return null;
+  return JSON.stringify(
+    [...new FormData(f).entries()].map(([key, value]) => [
+      key,
+      value instanceof File ? value.name + ":" + value.size : value,
+    ]),
+  );
+}
+
+function confirmDialogClose() {
+  const current = formSnapshot();
+  if (current === null || current === dialogSnapshot) return true;
+  return confirm("Abandonner les modifications non enregistrées ?");
+}
+
+// Fermeture demandée par l’utilisateur : croix, Annuler, Échap, clic extérieur.
+function closeDialog() {
+  if (!dialog.open || !confirmDialogClose()) return;
+  dialog.close();
+}
+
+dialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  closeDialog();
+});
+dialog.addEventListener("click", (event) => {
+  if (event.target === dialog) closeDialog();
+});
+
 function modal(
   title: string,
   body: string,
   handler?: (data: FormData, form: HTMLFormElement) => Promise<void>,
 ) {
+  if (dialog.open && !confirmDialogClose()) return;
   if (dialog.open) dialog.close();
   dialog.classList.remove("preview-dialog");
   dialog.innerHTML =
@@ -758,12 +799,16 @@ function modal(
     body +
     "</div>";
   dialog.showModal();
+  dialogSnapshot = formSnapshot();
   let f = dialog.querySelector("form");
   if (f && handler)
     f.onsubmit = async (e) => {
       e.preventDefault();
       let submit = f.querySelector<HTMLButtonElement>("[type=submit]");
       if (submit) submit.disabled = true;
+      // La soumission valide les valeurs actuelles : enchaîner sur une autre
+      // fenêtre ne doit pas demander de confirmation.
+      dialogSnapshot = formSnapshot();
       try {
         await handler(new FormData(f), f);
       } catch (e) {
@@ -829,10 +874,12 @@ export {
   $,
   api,
   app,
+  applyIdentity,
   brand,
   btn,
   clientPage,
   copy,
+  closeDialog,
   exportLink,
   downloadExport,
   count,
@@ -849,7 +896,6 @@ export {
   isAdmin,
   modal,
   pill,
-  projectIcon,
   portalName,
   previewProject,
   previewURL,
@@ -875,4 +921,5 @@ export {
   reviewsByProject,
   updateProjectNavigation,
   refreshNavigation,
+  documentsNavigation,
 };

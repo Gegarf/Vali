@@ -14,6 +14,7 @@ import {
   renderProject,
   reviewAlertsModal,
   shareProject,
+  toggleProjectView,
   uploadModal,
 } from "./projects";
 import {
@@ -26,6 +27,7 @@ import {
   app,
   brand,
   clientPage,
+  closeDialog,
   downloadExport,
   dialog,
   endSession,
@@ -70,14 +72,12 @@ import {
   unsent,
 } from "./viewer";
 import {
-  about,
+  aboutModal,
   changeAdminPassword,
-  changeIdentity,
-  emailTemplatesModal,
   checkVersion,
-  importDataModal,
-  settings,
-  smtpModal,
+  emailModal,
+  emailTemplatesModal,
+  portalSettingsModal,
   smtpTestModal,
 } from "./settings";
 
@@ -243,9 +243,7 @@ async function openAdminView() {
     if (Number.isSafeInteger(id) && id > 0) {
       if (match?.[1] === "projets") await openProject(id);
       else await openDoc(id);
-    } else if (location.pathname === "/parametres") await settings();
-    else if (location.pathname === "/a-propos") await about();
-    else await dashboard();
+    } else await dashboard();
   } catch (e) {
     const status = (e as { status?: number }).status;
     if (status !== 404 && status !== 403) throw e;
@@ -267,8 +265,6 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
     [
       "open-doc",
       "open-project",
-      "settings",
-      "about",
       "open-alert-doc",
       "back-project",
       "client-home",
@@ -289,11 +285,14 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
     case "dashboard":
       await dashboard(el.dataset.category);
       break;
-    case "about":
-      await about();
+    case "toggle-project-view":
+      toggleProjectView();
       break;
-    case "settings":
-      await settings();
+    case "about":
+      await aboutModal();
+      break;
+    case "email":
+      await emailModal();
       break;
     case "client-home":
       await openProject(
@@ -308,7 +307,9 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
       await newProject();
       break;
     case "open-project":
-      await openProject(id);
+      // Inutile de recharger le projet déjà affiché.
+      if (state.view !== "project" || state.project?.id !== id)
+        await openProject(id);
       break;
     case "preview-client":
       previewClient(id);
@@ -360,7 +361,7 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
       await openDoc(id);
       break;
     case "close-dialog":
-      dialog.close();
+      closeDialog();
       break;
     case "back-project":
       await openProject(state.project!.id);
@@ -377,9 +378,6 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
     case "email-templates":
       await emailTemplatesModal();
       break;
-    case "smtp-settings":
-      await smtpModal();
-      break;
     case "smtp-test":
       smtpTestModal();
       break;
@@ -387,13 +385,10 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
       changeAdminPassword();
       break;
     case "identity":
-      changeIdentity();
+      portalSettingsModal();
       break;
     case "check-version":
       await checkVersion(true);
-      break;
-    case "import-data":
-      importDataModal();
       break;
     case "prev-page":
       await goPage(state.page - 1);

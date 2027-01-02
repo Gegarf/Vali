@@ -331,13 +331,24 @@ try {
       color: "rgb(255, 255, 255)",
     },
   );
+  const cardArt = await dashboardProject
+    .locator(".proj-visual .proj-art svg")
+    .innerHTML();
+  assert.ok(cardArt.includes("<rect"), "La carte projet affiche une illustration");
+  for (const svg of await a.locator("#projectsList .proj-art svg").all()) {
+    const html = await svg.innerHTML();
+    assert.ok(
+      html.includes("<") && !html.includes("undefined"),
+      "Chaque carte projet affiche une illustration valide",
+    );
+  }
   assert.equal(
-    await dashboardProject.locator(".proj-visual .project-icon svg").count(),
+    await dashboardProject.locator(".proj-stats .access-badge").count(),
     1,
   );
   assert.equal(
-    await dashboardProject.locator(".proj-visual .initials, .proj-visual .geometry").count(),
-    0,
+    await dashboardProject.locator(".proj-visual .geometry").count(),
+    1,
   );
   assert.equal(
     await dashboardProject
@@ -351,7 +362,6 @@ try {
     "L’e-mail ne doit plus apparaître sous le nom du projet",
   );
   const sidebar = a.locator("#studioSidebar");
-  const sidebarToggle = a.locator("#sidebarToggle");
   const sandwich = a.locator(".studio-sandwich");
   const mobileAction = (name) =>
     a
@@ -361,54 +371,27 @@ try {
     await sandwich.click();
     await sidebar.waitFor({ state: "visible" });
   };
-  const checkSidebar = async (collapsed) => {
-    await a.waitForFunction(
-      (compact) =>
-        document.querySelector("#studioSidebar")?.offsetWidth ===
-        (compact ? 56 : 244),
-      collapsed,
-    );
-    assert.equal(
-      await sidebarToggle.getAttribute("title"),
-      collapsed ? "Déployer le menu" : "Réduire le menu",
-    );
+  const checkSidebar = async () => {
+    await sidebar.waitFor({ state: "visible" });
     assert.equal(await a.locator("#projectNav").count(), 1);
     assert.equal(await sidebar.locator(".brand").count(), 0);
     assert.ok(await a.locator("header .brand-name").isVisible());
     assert.equal(await a.locator(".topbar .studio-logo").count(), 0);
-    assert.equal(
-      await sidebar.locator(".nav-label").first().isVisible(),
-      !collapsed,
-    );
+    assert.ok(await sidebar.locator(".nav-label").first().isVisible());
   };
-  await checkSidebar(false);
-  const waitForDocument = (name) =>
-    a
-      .locator(".viewer-title h3")
-      .filter({ hasText: name })
-      .waitFor({ state: "attached" });
+  await checkSidebar();
   const barPositions = () =>
     Promise.all(
       [".topbar", ".topbar .brand", ".topbar .user-toggle"].map((selector) =>
         a.locator(selector).boundingBox(),
       ),
     );
-  const dashboardBar = await barPositions();
-  await sidebarToggle.click();
-  await checkSidebar(true);
-  assert.deepEqual(await barPositions(), dashboardBar);
-  assert.match(
-    await sidebar.locator('[data-category="all"]').getAttribute("title"),
-    /^Mes projets \(\d+\)$/,
-  );
-  assert.ok(
-    (await a.locator("#projectsList").boundingBox()).width >
-      projectsContentWidth,
-  );
-  await a.reload();
-  await checkSidebar(true);
+  const waitForDocument = (name) =>
+    a
+      .locator(".viewer-title h3")
+      .filter({ hasText: name })
+      .waitFor({ state: "attached" });
   await a.setViewportSize({ width: 390, height: 700 });
-  await sidebarToggle.waitFor({ state: "hidden" });
   await sandwich.waitFor({ state: "visible" });
   assert.equal(await a.locator(".topbar .user-menu").isVisible(), false);
   assert.equal(await sidebar.isVisible(), false);
@@ -423,9 +406,7 @@ try {
   await a.keyboard.press("Escape");
   await sidebar.waitFor({ state: "hidden" });
   await a.setViewportSize({ width: 1440, height: 950 });
-  await checkSidebar(true);
-  await sidebarToggle.click();
-  await checkSidebar(false);
+  await checkSidebar();
   const adminStorage = await a.context().storageState();
   for (const width of [320, 390, 1440])
     await checkFeedback(width, adminStorage);
@@ -466,15 +447,21 @@ try {
   const quickLinks = a.locator("#recentList button");
   await quickLinks.first().waitFor();
   assert.equal(
-    await quickLinks.first().locator(".project-icon svg").count(),
+    await quickLinks.first().locator(".proj-art svg").count(),
     1,
+  );
+  // Aucun rappel d'accès dans l'accès rapide : le badge reste sur les cartes.
+  assert.equal(
+    await quickLinks.first().locator(".access-badge").count(),
+    0,
   );
   assert.equal(
     await quickLinks.first()
-      .locator(".project-icon")
+      .locator(".proj-art")
       .evaluate((element) => getComputedStyle(element).flexShrink),
     "0",
   );
+  const quickArt = await quickLinks.first().locator(".proj-art svg").innerHTML();
   assert.equal(await quickLinks.first().getAttribute("aria-current"), "page");
   assert.equal(await quickLinks.first().textContent(), "Projet navigateur");
   const projectPath = new URL(a.url()).pathname.replace(
@@ -516,9 +503,45 @@ try {
   await a.setViewportSize({ width: 1440, height: 950 });
   if (await a.locator("dialog[open]").count())
     throw Error("Le lien s’affiche à la création du projet");
-  await a.getByRole("button", { name: "Pas encore partagé", exact: true }).click();
-  await a.getByRole("heading", { name: "Accès client" }).waitFor();
-  await a.locator("dialog").getByRole("button", { name: "Partager au client", exact: true }).click();
+  // Illustrations : même visuel dans toutes les vues, choix persistant.
+  const headArt = await a.locator(".proj-head-main .proj-art svg").innerHTML();
+  assert.equal(
+    headArt,
+    await a
+      .locator("#recentList button[aria-current='page'] .proj-art svg")
+      .innerHTML(),
+    "L'en-tête et l'accès rapide partagent la même illustration",
+  );
+  await a.locator('[data-action="project-edit"]').click();
+  await a.getByRole("heading", { name: "Paramètres du projet" }).waitFor();
+  assert.equal(await a.locator(".art-picker .art-option").count(), 17);
+  const currentArt = Number(
+    await a.locator(".art-picker").getAttribute("data-current"),
+  );
+  await a.locator(".art-options .art-option").nth((currentArt + 1) % 16).click();
+  await a.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await a.getByText("Projet mis à jour.", { exact: true }).waitFor();
+  const chosenArt = await a
+    .locator(".proj-head-main .proj-art svg")
+    .innerHTML();
+  assert.notEqual(chosenArt, headArt);
+  await a.reload();
+  await a.locator(".proj-head-main .proj-art svg").waitFor();
+  assert.equal(
+    await a.locator(".proj-head-main .proj-art svg").innerHTML(),
+    chosenArt,
+    "Le choix d'illustration persiste après actualisation",
+  );
+  await a.locator('[data-action="project-edit"]').click();
+  await a.locator(".art-auto input").check();
+  await a.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await a.getByText("Projet mis à jour.", { exact: true }).waitFor();
+  assert.equal(
+    await a.locator(".proj-head-main .proj-art svg").innerHTML(),
+    headArt,
+    "Le mode automatique retrouve l'illustration d'origine",
+  );
+  await a.getByRole("button", { name: "Accès actif", exact: true }).click();
   await a.getByRole("heading", { name: "Accès client" }).waitFor();
   const initialLink = await a.locator("#shareUrl").inputValue();
   assert.ok(await a.locator("#shareUrl").evaluate((input) => input.readOnly));
@@ -640,6 +663,11 @@ try {
   await a
     .getByRole("button", { name: "Téléverser le PDF", exact: true })
     .click();
+  const planUI = a.locator(".doc-row").filter({ hasText: "Plan UI" });
+  await planUI.waitFor();
+  assert.match(new URL(a.url()).pathname, /^\/projets\/\d+$/);
+  assert.equal(await a.locator("canvas.page-canvas").count(), 0);
+  await planUI.click();
   await a.locator("canvas.page-canvas").waitFor();
   await a
     .locator(".decision-box")
@@ -667,8 +695,7 @@ try {
       buffer: samplePDF(),
     });
     await a.getByRole("button", { name: "Téléverser le PDF" }).click();
-    await a.locator("canvas.page-canvas").waitFor();
-    await a.locator(".viewer-breadcrumb-project").click();
+    await a.locator(".doc-row").filter({ hasText: name }).waitFor();
   }
   await a.waitForURL(/\/projets\/\d+$/);
   const projectURL = a.url();
@@ -742,12 +769,11 @@ try {
     await a.getByRole("button", { name: "Menu des projets" }).count(),
     0,
   );
-  const mobileDocuments = a.locator(".viewer-documents-toggle");
   assert.equal(
-    await mobileDocuments.getByText("Documents", { exact: true }).isVisible(),
-    true,
+    await a.locator(".viewer-documents-toggle").isVisible(),
+    false,
+    "Le bouton Documents ne doit plus apparaître dans l’en-tête mobile",
   );
-  assert.ok((await mobileDocuments.boundingBox()).height >= 44);
   await openMobileDrawer();
   await a.locator(".comment-head").click({ position: { x: 380, y: 10 } });
   await sidebar.waitFor({ state: "hidden" });
@@ -851,13 +877,9 @@ try {
   await a.goForward();
   await waitForDocument("Détail B");
   assert.equal(a.url(), nextDocumentURL);
-  await mobileDocuments.click();
-  await a.locator(".viewer-side").waitFor({ state: "visible" });
-  await a.locator(".viewer-doc").filter({ hasText: "Détail A" }).click();
+  await a.locator("#documentPicker").selectOption({ label: "Détail A" });
   await waitForDocument("Détail A");
   await a.locator("canvas.page-canvas").waitFor();
-  assert.equal(await a.locator(".viewer-side").isVisible(), false);
-  assert.equal(await mobileDocuments.getAttribute("aria-expanded"), "false");
   await a.locator(".viewer-breadcrumb-project").click();
   await a.setViewportSize({ width: 1440, height: 950 });
   await a.getByRole("button", { name: "Aperçu client", exact: true }).click();
@@ -937,46 +959,40 @@ try {
   await a.locator("canvas.page-canvas").waitFor();
   if (await a.getByRole("button", { name: "E-mail", exact: true }).count())
     throw Error("Le lecteur contient encore un bouton E-mail");
-  await checkSidebar(false);
-  assert.deepEqual(await barPositions(), dashboardBar);
+  await checkSidebar();
   assert.equal(await a.locator("header .pill").count(), 0);
+  assert.equal(await a.locator(".viewer-side").count(), 0);
+  assert.equal(
+    await a.locator(".sidebar-documents .viewer-doc.current").count(),
+    1,
+  );
   if ((await a.locator("#pageInput").inputValue()) !== "2")
     await a.locator('[data-action="next-page"]').click();
   await a.locator('.canvas-wrap[data-page="2"]').waitFor();
   await a.locator('[data-action="zoom-in"]').click();
   await a.locator("#zoomVal").filter({ hasText: "125" }).waitFor();
-  await draft.fill("Test du menu");
-  const before = await a.locator("#canvasArea").boundingBox();
-  await sidebarToggle.click();
-  await checkSidebar(true);
-  await a.waitForFunction(
-    () =>
-      document.querySelector(".canvas-wrap").offsetWidth >
-      document.querySelector("#canvasArea").clientWidth,
-  );
-  assert.ok(
-    (await a.locator("#canvasArea").boundingBox()).width > before.width,
-  );
-  assert.equal(await draft.inputValue(), "Test du menu");
-  assert.equal(await a.locator("#pageInput").inputValue(), "2");
-  await draft.fill("");
-  await a.locator(".viewer-doc").filter({ hasText: "Détail B" }).click();
+  await a
+    .locator(".sidebar-documents .viewer-doc")
+    .filter({ hasText: "Détail B" })
+    .click();
   await waitForDocument("Détail B");
-  await checkSidebar(true);
-  await a.locator(".viewer-doc").filter({ hasText: "Détail A" }).click();
+  await a
+    .locator(".sidebar-documents .viewer-doc")
+    .filter({ hasText: "Détail A" })
+    .click();
   await waitForDocument("Détail A");
-  await sidebarToggle.click();
-  await checkSidebar(false);
+  // Cliquer le document déjà affiché ne recharge pas la visionneuse.
+  const currentCanvas = await a.locator("canvas.page-canvas").elementHandle();
+  await a.locator(".sidebar-documents .viewer-doc.current").click();
+  assert.equal(
+    await currentCanvas.evaluate((canvas) => canvas.isConnected),
+    true,
+  );
   await a.locator(".viewer-breadcrumb-project").click();
   await selectCommunicationDocument(a, "Envoyer un e-mail", "Détail A");
   await a
     .locator("#mailPreview strong")
     .filter({ hasText: "Nouveau document" })
-    .waitFor();
-  await a.locator("dialog select[name=kind]").selectOption("reminder");
-  await a
-    .locator("#mailPreview strong")
-    .filter({ hasText: "Rappel Détail A" })
     .waitFor();
   const send = a
     .locator("dialog")
@@ -984,7 +1000,7 @@ try {
   assert.ok(await send.isDisabled());
   await a
     .getByText(
-      "Configurez SMTP dans les paramètres avant d’envoyer un e-mail.",
+      "Configurez SMTP dans le menu E-mail avant d’envoyer un e-mail.",
       { exact: true },
     )
     .waitFor();
@@ -1010,7 +1026,10 @@ try {
   try {
     await configureSMTP("127.0.0.1");
     await selectCommunicationDocument(a, "Relancer", "Détail A");
-    await a.locator("dialog select[name=kind]").selectOption("reminder");
+    await a
+      .locator("#mailPreview strong")
+      .filter({ hasText: "Rappel Détail A" })
+      .waitFor();
     await send.click();
     await a.getByText("E-mail mis en file d’envoi.", { exact: true }).waitFor();
   } finally {
@@ -1024,7 +1043,7 @@ try {
     .getByRole("button", { name: "Fermer", exact: true })
     .click();
   await a.getByRole("link", { name: "Retour à l’accueil" }).click();
-  await a.locator("#projectSearch").waitFor();
+  await a.locator("#projectsList").waitFor();
   assert.equal(await a.locator("#projectFilter").count(), 0);
   const category = (key) => a.locator('[data-category="' + key + '"]');
   const projects = await a.request
@@ -1055,38 +1074,71 @@ try {
       String(expected.length),
     );
   }
-  await a.locator("#projectSearch").fill("NÂVIGATEUR");
-  await a.locator(".proj").filter({ hasText: "Projet navigateur" }).waitFor();
   await category("all").click();
-  assert.equal(await a.locator(".proj").count(), 1);
-  assert.equal(await category("all").locator("small").textContent(), "1");
+  assert.equal(
+    await a
+      .locator(".proj")
+      .filter({ hasText: "Projet navigateur" })
+      .locator(".proj-visual .proj-art svg")
+      .innerHTML(),
+    quickArt,
+    "La carte et l'accès rapide partagent la même illustration",
+  );
+  // Bascule grille / liste des projets.
+  await a.locator(".view-toggle").click();
+  await a.locator(".proj-row").first().waitFor();
+  assert.equal(await a.locator(".cards").count(), 0);
+  const row = a.locator(".proj-row").filter({ hasText: "Projet navigateur" });
+  assert.equal(await row.locator(".access-badge").count(), 1);
+  assert.match(await row.locator(".proj-row-info").textContent(), /phase/);
+  const rowArt = await row.locator(".proj-art svg").innerHTML();
+  await a.locator(".view-toggle").click();
+  await a.locator(".cards").waitFor();
+  assert.equal(await a.locator(".proj-row").count(), 0);
+  assert.equal(
+    await a
+      .locator(".proj")
+      .filter({ hasText: "Projet navigateur" })
+      .locator(".proj-art svg")
+      .innerHTML(),
+    rowArt,
+    "La liste et la grille partagent la même illustration",
+  );
   await a.locator(".proj").filter({ hasText: "Projet navigateur" }).click();
   await a.locator(".doc-row").filter({ hasText: "Plan UI" }).click();
   await a.locator("#commentBody").waitFor({ state: "hidden" });
   await a.goto(BASE);
-  await sidebarToggle.click();
-  await checkSidebar(true);
-  const recentToggle = a.locator("#recentToggle");
-  await recentToggle.click();
+  // Accès rapide : affichage alphabétique, indépendant de l'ordre de récence.
+  const fixtureName = await a.request
+    .get(BASE + "/api/projects/" + p.id)
+    .then((r) => r.json())
+    .then((project) => project.name);
+  await a.evaluate(
+    (ids) => localStorage.setItem("vali-recent-projects", JSON.stringify(ids)),
+    [Number(projectPath.split("/").pop()), p.id],
+  );
+  await a.reload();
   await quickLinks.first().waitFor();
-  await a.keyboard.press("Escape");
-  await quickLinks.first().waitFor({ state: "hidden" });
-  await recentToggle.click();
-  await a.locator("h1").click();
-  assert.ok(await quickLinks.first().isHidden());
-  await recentToggle.click();
+  assert.deepEqual(
+    await quickLinks.allTextContents(),
+    [fixtureName, "Projet navigateur"].sort((a, b) =>
+      a.localeCompare(b, "fr"),
+    ),
+  );
   await quickLinks.filter({ hasText: "Projet navigateur" }).click();
   await a
     .getByRole("heading", { name: "Projet navigateur", exact: true })
     .waitFor();
   await category("all").click();
-  await checkSidebar(true);
+  await checkSidebar();
   await a.locator('.proj[data-id="' + p.id + '"]').click();
   await a.locator(".phase-grid").waitFor();
-  await checkSidebar(true);
-  await sidebarToggle.click();
-  await checkSidebar(false);
+  await checkSidebar();
   await a.locator('#recentList [aria-current="page"]').waitFor();
+  // Cliquer le projet déjà affiché dans l'accès rapide ne recharge pas la page.
+  const projectTitle = await a.locator(".page-head h1").elementHandle();
+  await a.locator('#recentList [aria-current="page"]').click();
+  assert.equal(await projectTitle.evaluate((el) => el.isConnected), true);
   assert.deepEqual(
     await a.evaluate(() =>
       JSON.parse(localStorage.getItem("vali-recent-projects")),
@@ -1155,8 +1207,7 @@ try {
     .locator("#userActions .user-identity strong")
     .getByText("client@example.com", { exact: true })
     .waitFor();
-  assert.equal(await c.locator("#userActions .user-appearance").count(), 1);
-  assert.equal(await c.locator("#userActions [data-action=settings]").count(), 0);
+  assert.equal(await c.locator("#userActions [data-action=identity]").count(), 0);
   await c.keyboard.press("Escape");
   for (const width of [390, 768]) {
     await c.setViewportSize({ width, height: 900 });
@@ -1426,6 +1477,7 @@ try {
       .evaluate((el) => el.getBoundingClientRect().width)) > 370
   )
     throw Error("La largeur des remarques ne s’adapte pas à la tablette");
+  await c.setViewportSize({ width: 1024, height: 900 });
   const documentsToggle = c.locator(".viewer-documents-toggle");
   await documentsToggle.waitFor();
   assert.equal(
@@ -1464,6 +1516,7 @@ try {
     .getByRole("button", { name: "Valider", exact: true })
     .click();
   await c.locator("dialog textarea[name=note]").fill("Brouillon de validation");
+  c.once("dialog", (confirmation) => confirmation.accept());
   await c.getByRole("button", { name: "Annuler", exact: true }).click();
   await c
     .locator("#canvasArea")
@@ -1777,25 +1830,19 @@ try {
     await actions.locator(".user-identity .avatar").textContent(),
     await menu.locator(".avatar").textContent(),
   );
-  assert.equal(await actions.locator(".user-menu-separator").count(), 2);
-  assert.equal(await actions.locator(".user-appearance").count(), 1);
-  assert.equal(
-    await actions
-      .locator(".user-appearance")
-      .getByText("Mode clair", { exact: true })
-      .count(),
-    1,
-  );
-  assert.equal(
-    await actions.locator(".user-appearance [data-action]").count(),
-    0,
-  );
-  assert.equal(
-    await actions
-      .getByRole("button", { name: "Paramètres du portail", exact: true })
-      .count(),
-    1,
-  );
+  assert.equal(await actions.locator(".user-menu-separator").count(), 3);
+  for (const name of [
+    "Paramètres du portail",
+    "Mot de passe",
+    "E-mail",
+    "À propos de Vali",
+    "Se déconnecter",
+  ]) {
+    assert.equal(
+      await actions.getByRole("button", { name, exact: true }).count(),
+      1,
+    );
+  }
   await menu.click();
   assert.ok(await actions.isHidden());
   await menu.click();
@@ -1805,7 +1852,7 @@ try {
   await a.keyboard.press("Tab");
   assert.ok(
     await actions
-      .locator('[data-action="settings"]')
+      .locator('[data-action="identity"]')
       .evaluate((el) => el === document.activeElement),
   );
   await a.keyboard.press("Escape");
@@ -1813,17 +1860,12 @@ try {
   assert.ok(await menu.evaluate((el) => el === document.activeElement));
   await menu.click();
   await about.click();
-  await a
+  const aboutDialog = a.locator("dialog[open]");
+  await aboutDialog
     .getByRole("heading", { name: "À propos de Vali", exact: true })
     .waitFor();
-  assert.equal(await a.locator(".crumb").textContent(), "À propos");
-  assert.equal(await about.getAttribute("aria-current"), "page");
-  assert.equal(new URL(a.url()).pathname, "/a-propos");
-  await a.reload();
-  await a
-    .getByRole("heading", { name: "À propos de Vali", exact: true })
-    .waitFor();
-  const versionCard = a
+  assert.equal(new URL(a.url()).pathname, "/");
+  const versionCard = aboutDialog
     .locator(".details")
     .filter({ has: a.getByRole("heading", { name: "Version", exact: true }) });
   await versionCard.getByText("Schéma SQLite", { exact: true }).waitFor();
@@ -1835,12 +1877,11 @@ try {
       exact: true,
     })
     .waitFor();
-  const storageCard = a
+  const storageCard = aboutDialog
     .locator(".details")
     .filter({ has: a.getByRole("heading", { name: "Stockage" }) });
-  assert.equal(
-    (await storageCard.boundingBox()).y,
-    (await versionCard.boundingBox()).y,
+  assert.ok(
+    (await storageCard.boundingBox()).y > (await versionCard.boundingBox()).y,
   );
   assert.equal(
     (await storageCard.boundingBox()).width,
@@ -1852,17 +1893,37 @@ try {
   await a
     .getByText("Dernière version stable · v0.9.4", { exact: true })
     .waitFor();
+  await a.keyboard.press("Escape");
+  await aboutDialog.waitFor({ state: "hidden" });
+  // Fermeture protégée : Échap avec modifications non enregistrées.
   await menu.click();
   await actions
-    .getByRole("button", { name: "Paramètres du portail", exact: true })
+    .getByRole("button", { name: "Mot de passe", exact: true })
     .click();
-  await checkExport(
-    a,
-    "Exporter les données",
-    "/api/settings/export",
-    ".tar.gz",
-  );
+  const passwordDialog = a.locator("dialog[open]");
+  await passwordDialog.waitFor();
+  await a.locator("dialog input[name=current_password]").fill("brouillon");
+  a.once("dialog", (confirmation) => confirmation.dismiss());
+  await a.keyboard.press("Escape");
+  assert.equal(await a.locator("dialog[open]").count(), 1);
+  a.once("dialog", (confirmation) => confirmation.accept());
+  await a.keyboard.press("Escape");
+  await passwordDialog.waitFor({ state: "hidden" });
+  // Clic extérieur : ferme une fenêtre sans modification.
+  await menu.click();
+  await actions.getByRole("button", { name: "E-mail", exact: true }).click();
+  const emailDialog = a.locator("dialog[open]");
+  await emailDialog.waitFor();
+  await a.mouse.click(8, 8);
+  await emailDialog.waitFor({ state: "hidden" });
+  await menu.click();
+  await actions.getByRole("button", { name: "E-mail", exact: true }).click();
+  await a.locator("dialog[open]").waitFor();
   await a.getByRole("button", { name: "Modèles d’e-mails" }).click();
+  await a
+    .locator("dialog[open]")
+    .getByRole("heading", { name: "Modèles d’e-mails" })
+    .waitFor();
   await a.locator(".dialog-foot").scrollIntoViewIfNeeded();
   for (const width of narrowWidths) {
     await a.setViewportSize({ width, height: 900 });
@@ -1896,13 +1957,13 @@ try {
     .fill("Rappel navigateur {document}");
   await a.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await a.getByText("Modèles enregistrés.", { exact: true }).waitFor();
-  await a.getByRole("button", { name: "Configurer SMTP" }).click();
+  await menu.click();
+  await actions.getByRole("button", { name: "E-mail", exact: true }).click();
+  await a.locator("dialog input[name=host]").waitFor();
   await a.getByRole("button", { name: "Annuler", exact: true }).click();
-  await a
-    .getByRole("button", {
-      name: "Modifier le mot de passe administrateur",
-      exact: true,
-    })
+  await menu.click();
+  await actions
+    .getByRole("button", { name: "Mot de passe", exact: true })
     .click();
   await a.locator("dialog input[name=current_password]").fill(adminPassword);
   const newAdmin = "Admin-Browser-Test-2026!";
@@ -1924,13 +1985,13 @@ try {
     .getByRole("button", { name: "Paramètres du portail", exact: true })
     .click();
   await a
-    .getByRole("heading", { name: "Compte administrateur", exact: true })
+    .locator("dialog[open]")
+    .getByRole("heading", { name: "Paramètres du portail", exact: true })
     .waitFor();
-  await a.getByRole("heading", { name: "Données du portail" }).waitFor();
-  await a.getByRole("link", { name: "Exporter les données" }).waitFor();
   await a.screenshot({
     path: (process.env.TEST_ARTIFACTS || "/tmp") + "/vali-go-settings.png",
   });
+  await a.getByRole("button", { name: "Annuler", exact: true }).click();
   const desktopViewport = a.viewportSize();
   await a.setViewportSize({ width: 320, height: 640 });
   const assertMobileWidth = async () => {
@@ -1960,21 +2021,19 @@ try {
     (await storageCard.boundingBox()).width,
     (await versionCard.boundingBox()).width,
   );
-  await openMobileDrawer();
-  await mobileAction("Paramètres").click();
-  await a.getByRole("heading", { name: "Compte administrateur", exact: true }).waitFor();
-  assert.equal(await sidebar.isVisible(), false);
-  for (const name of [
-    "Importer une archive",
-    "Configurer SMTP",
-    "Modèles d’e-mails",
-    "Modifier le mot de passe administrateur",
-  ]) {
-    await a.getByRole("button", { name, exact: true }).click();
+  await a.keyboard.press("Escape");
+  await a.locator("dialog[open]").waitFor({ state: "hidden" });
+  for (const name of ["Paramètres du portail", "Mot de passe", "E-mail"]) {
+    await openMobileDrawer();
+    await mobileAction(name).click();
+    await a.locator("dialog[open]").waitFor();
+    assert.equal(await sidebar.isVisible(), false);
     await assertMobileWidth();
     await a.getByRole("button", { name: "Annuler", exact: true }).click();
   }
-  await a.getByRole("button", { name: "Modifier l’identité" }).click();
+  await openMobileDrawer();
+  await mobileAction("Paramètres du portail").click();
+  await a.locator("dialog input[name=portal_name]").waitFor();
   await assertMobileWidth();
   await a
     .locator("dialog input[name=portal_name]")

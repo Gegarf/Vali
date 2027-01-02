@@ -2,10 +2,12 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -60,4 +62,43 @@ func (c Config) requestURL(r *http.Request) string {
 		scheme = "https"
 	}
 	return (&url.URL{Scheme: scheme, Host: r.Host}).String()
+}
+
+// The active directory pointer is replaced atomically only after an entire
+// archive has been extracted and validated. Installations that imported data
+// before the transfer feature was removed keep resolving their generation.
+var generationName = regexp.MustCompile(`^import-[0-9]+$`)
+
+func activeDataDir(root string) string {
+	name, err := os.ReadFile(filepath.Join(root, "active-data"))
+	if os.IsNotExist(err) {
+		return root
+	}
+	must(err)
+	if !generationName.Match(name) {
+		panic("Dossier de données actif invalide")
+	}
+	dir := filepath.Join(root, string(name))
+	if _, err := os.Stat(filepath.Join(dir, databaseName)); err != nil {
+		panic("Base active absente")
+	}
+	return dir
+}
+
+func cleanupData(root, active string) {
+	entries, err := os.ReadDir(root)
+	must(err)
+	for _, entry := range entries {
+		name := entry.Name()
+		path := filepath.Join(root, name)
+		if path == active {
+			continue
+		}
+		if generationName.MatchString(name) || strings.HasPrefix(name, ".archive-") ||
+			(active != root && (name == databaseName || name == databaseName+"-wal" || name == databaseName+"-shm" || name == "pdf" || name == "smtp.json" || name == "share.key")) {
+			if err := os.RemoveAll(path); err != nil {
+				log.Print("Nettoyage des anciennes données en attente")
+			}
+		}
+	}
 }

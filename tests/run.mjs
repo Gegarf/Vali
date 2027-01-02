@@ -236,12 +236,6 @@ try {
   });
   assert.equal(login.status, 200);
   const cookie = login.headers.get("set-cookie").split(";")[0];
-  const rejected = await fetch(base + "/api/settings/import", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Cookie: cookie },
-    body: "{}",
-  });
-  assert.equal(rejected.status, 403);
   const rejectedName = await fetch(base + "/api/settings/identity", {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Cookie: cookie },
@@ -394,63 +388,6 @@ try {
   console.log(
     "Modification du mot de passe administrateur : OK (ancien mot de passe, confirmation, révocation, accès client préservé)",
   );
-  const session = await signIn(env.ADMIN_PASSWORD);
-  const headers = {
-    Cookie: session.cookie,
-    "X-CSRF-Token": session.csrf,
-    "X-Vali-Confirmation": "IMPORTER",
-  };
-  const archiveDB = new DatabaseSync(join(work, "data", "vali-go.sqlite3"));
-  const archivedNotification = archiveDB
-    .prepare(
-      "INSERT INTO notifications(project_id,document_id,email,kind,created_at) VALUES(?,?,?,'document',?)",
-    )
-    .run(
-      fixture.p.id,
-      fixture.d.id,
-      "client@example.invalid",
-      new Date().toISOString(),
-    ).lastInsertRowid;
-  archiveDB.close();
-  const exported = await fetch(base + "/api/settings/export", { headers });
-  assert.equal(exported.status, 200);
-  const archive = await exported.arrayBuffer();
-  assert.ok(archive.byteLength > 500);
-  const importData = async (body) => {
-    for (let attempt = 0; ; attempt++) {
-      const res = await fetch(base + "/api/settings/import", {
-        method: "POST",
-        headers,
-        body,
-      });
-      if (res.status !== 409 || attempt >= 50) return res;
-      await new Promise((done) => setTimeout(done, 100));
-    }
-  };
-  const invalid = await importData("invalid");
-  assert.equal(invalid.status, 400);
-  const imported = await importData(archive);
-  assert.equal(imported.status, 200, await imported.text());
-  assert.equal((await fetch(base + "/api/session", { headers })).status, 401);
-  const restored = await signIn(env.ADMIN_PASSWORD);
-  assert.equal(restored.status, 200);
-  const notifications = await fetch(
-    base + "/api/projects/" + fixture.p.id + "/notifications",
-    {
-      headers: { Cookie: restored.cookie },
-    },
-  ).then((res) => res.json());
-  assert.equal(
-    notifications.find((n) => n.id === archivedNotification)?.status,
-    "cancelled",
-  );
-  assert.ok(notifications.some((n) => n.status === "sent"));
-  const restoredPDF = await fetch(
-    base + "/api/documents/" + fixture.d.id + "/file",
-    { headers: { Cookie: restored.cookie } },
-  );
-  assert.equal(restoredPDF.status, 200);
-  console.log("Export et import complets : OK");
   if (process.argv.includes("--browser")) await run("tests/browser.mjs");
 } finally {
   if (server.exitCode === null) {

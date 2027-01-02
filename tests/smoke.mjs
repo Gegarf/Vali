@@ -123,10 +123,12 @@ async function run() {
       email: clientEmail,
     });
   assert.match(p.link, /\/r\/[A-Za-z0-9_-]{43}$/);
+  assert.equal(p.share_state, "active");
   assert.equal((await admin.call("/projects/" + p.id)).phases.length, 0);
   for (const name of templates)
     await admin.call("/projects/" + p.id + "/phases", "POST", { name });
   const project = await admin.call("/projects/" + p.id);
+  assert.equal(project.share_state, "active");
   assert.equal(project.link, undefined);
   assert.equal(project.token_hash, undefined);
   assert.equal(project.phases.length, 7);
@@ -707,8 +709,6 @@ async function run() {
   await guest.call("/settings/storage", "GET", undefined, 403);
   await anonymous.call("/settings/storage", "GET", undefined, 401);
   await admin.call("/settings/storage?preview=" + p.id, "GET", undefined, 403);
-  await guest.call("/settings/export", "GET", undefined, 403);
-  await guest.call("/settings/import", "POST", {}, 403);
   let second = new FormData();
   second.append("title", "Plans à réviser");
   second.append(

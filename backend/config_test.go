@@ -50,8 +50,8 @@ func TestProjectLinksWithAutomaticPublicURL(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &project); err != nil {
 		t.Fatal(err)
 	}
-	if project["share_state"] != "never" || !strings.HasPrefix(str(project["link"]), "http://studio.example:9080/r/") {
-		t.Fatal("la création doit automatiquement générer un lien sans marquer le projet comme partagé")
+	if project["share_state"] != "active" || !strings.HasPrefix(str(project["link"]), "http://studio.example:9080/r/") {
+		t.Fatal("la création doit générer un lien et activer le partage")
 	}
 	shareRequest := httptest.NewRequest("POST", "http://studio.example:9080/api/projects/"+fmt.Sprint(project["id"])+"/share-link", strings.NewReader(`{}`))
 	shareRequest.AddCookie(login.Result().Cookies()[0])
