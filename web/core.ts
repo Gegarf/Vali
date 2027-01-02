@@ -111,7 +111,6 @@ const paths = {
     '<path d="M21 11a8 8 0 0 1-8 8H5l-3 3v-8a8 8 0 0 1 8-11h3a8 8 0 0 1 8 8Z"/>',
   chevron: '<path d="m9 18 6-6-6-6"/>',
   left: '<path d="m15 18-6-6 6-6"/>',
-  back: '<path d="m12 19-7-7 7-7M5 12h15"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',
   link: '<path d="m10 13 4-4M7 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m4 10a4 4 0 0 0 6 0l5-5a4 4 0 0 0-6-6l-2 2" transform="translate(2 0) scale(.85)"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
@@ -308,6 +307,11 @@ async function api<T = { ok: boolean }>(
 
 function isAdmin() {
   return state.auth?.role === "admin" && !previewing();
+}
+
+// Statut HTTP porté par les erreurs levée par api().
+function httpStatus(e: unknown): number | undefined {
+  return (e as { status?: number }).status;
 }
 
 function projectShareState(
@@ -812,7 +816,7 @@ function modal(
       try {
         await handler(new FormData(f), f);
       } catch (e) {
-        if ((e as { status?: number }).status === 401) {
+        if (httpStatus(e) === 401) {
           endSession();
           toast("Votre session a expiré. Reconnectez-vous.", "error");
           return;
@@ -892,8 +896,8 @@ export {
   field,
   form,
   icon,
-  initials,
   isAdmin,
+  httpStatus,
   modal,
   pill,
   portalName,
@@ -914,7 +918,6 @@ export {
   setPageTitle,
   showURL,
   toast,
-  userMenu,
   rememberProject,
   renderRecentProjects,
   filteredProjects,

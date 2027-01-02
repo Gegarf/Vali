@@ -27,6 +27,9 @@ const P = {
 
 const rect = (x: number, y: number, w: number, h: number, fill: string, rx = 0) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}"${rx ? ` rx="${rx}"` : ""} fill="${fill}"/>`;
+// Fond coloré et sol commun à toutes les scènes.
+const scene = (fond: string, sol: string) =>
+  rect(0, 0, 96, 72, fond) + rect(0, 58, 96, 14, sol);
 const circle = (cx: number, cy: number, r: number, fill: string, extra = "") =>
   `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"${extra}/>`;
 const ellipse = (cx: number, cy: number, rx: number, ry: number, fill: string) =>
@@ -59,8 +62,7 @@ const lunette = (cx: number, cy: number, fill: string) =>
 
 // 1. Salon : canapé, suspension et tableau abstrait.
 const salon =
-  rect(0, 0, 96, 72, "#E7D9C0") +
-  rect(0, 58, 96, 14, "#D8C6A4") +
+  scene("#E7D9C0", "#D8C6A4") +
   rect(12, 10, 18, 22, P.blanc, 2) +
   `<path d="M15 28 Q21 13 27 28" stroke="${P.terracotta}" stroke-width="2.5" fill="none"/>` +
   circle(25, 16, 2.5, P.bleu) +
@@ -81,8 +83,7 @@ const salon =
 
 // 2. Cuisine : îlot central et façades en bois.
 const cuisine =
-  rect(0, 0, 96, 72, P.ecru) +
-  rect(0, 58, 96, 14, "#E3D9C4") +
+  scene(P.ecru, "#E3D9C4") +
   rect(6, 8, 84, 24, P.boisFonce, 2) +
   [8, 18, 28, 38, 48, 58, 68, 78].map((x) => rect(x, 10, 9, 20, P.bois, 1)).join("") +
   rect(4, 32, 88, 4, P.blanc, 1) +
@@ -107,8 +108,7 @@ const cuisine =
 
 // 3. Chambre : tête de lit et luminaires.
 const chambre =
-  rect(0, 0, 96, 72, "#F0DCD5") +
-  rect(0, 58, 96, 14, "#E0C4BA") +
+  scene("#F0DCD5", "#E0C4BA") +
   rect(23, 19, 2, 7, P.encre) +
   circle(24, 17, 3, P.ocre) +
   glow(24, 17, 5, P.ocre) +
@@ -126,8 +126,7 @@ const chambre =
 
 // 4. Salle de bains : miroir arrondi et meuble vasque.
 const salleDeBains =
-  rect(0, 0, 96, 72, "#DCE5D3") +
-  rect(0, 58, 96, 14, "#C6D3BA") +
+  scene("#DCE5D3", "#C6D3BA") +
   circle(46, 20, 11, P.blanc) +
   circle(46, 20, 8.5, "#C9D8E0") +
   arch(74, 24, 14, 34, P.blanc) +
@@ -141,8 +140,7 @@ const salleDeBains =
 
 // 5. Cabinet médical : bureau et fauteuils.
 const cabinet =
-  rect(0, 0, 96, 72, "#DCE4EA") +
-  rect(0, 58, 96, 14, "#C9D4DE") +
+  scene("#DCE4EA", "#C9D4DE") +
   rect(56, 12, 30, 3, P.bois, 1) +
   circle(63, 8.5, 3, P.terracotta) +
   rect(70, 5, 5, 7, P.sauge, 1) +
@@ -159,8 +157,7 @@ const cabinet =
 
 // 6. Salle d'attente : banquette et végétation.
 const attente =
-  rect(0, 0, 96, 72, "#EFDDB8") +
-  rect(0, 58, 96, 14, "#E0C893") +
+  scene("#EFDDB8", "#E0C893") +
   circle(30, 14, 5, P.terracotta) +
   circle(48, 12, 6, P.ocre) +
   circle(66, 14, 5, P.sauge) +
@@ -178,8 +175,7 @@ const attente =
 
 // 7. Accueil médical : banque d'accueil arrondie.
 const accueil =
-  rect(0, 0, 96, 72, "#DCE4EA") +
-  rect(0, 58, 96, 14, "#C9D4DE") +
+  scene("#DCE4EA", "#C9D4DE") +
   arch(20, 14, 14, 20, P.blanc) +
   arch(41, 14, 14, 20, P.blanc) +
   arch(62, 14, 14, 20, P.blanc) +
@@ -199,8 +195,7 @@ const accueil =
 
 // 8. Boutique de vêtements : portants.
 const boutique =
-  rect(0, 0, 96, 72, "#DFB0A6") +
-  rect(0, 58, 96, 14, "#CB978C") +
+  scene("#DFB0A6", "#CB978C") +
   rect(42, 10, 12, 20, P.ecru, 6) +
   rect(44, 12, 8, 16, "#D8E0E4", 5) +
   rect(16, 20, 1.6, 38, P.encre) +
@@ -223,8 +218,7 @@ const boutique =
 
 // 9. Magasin d'optique : présentoirs muraux.
 const optique =
-  rect(0, 0, 96, 72, "#E9DFC9") +
-  rect(0, 58, 96, 14, "#D8CBAF") +
+  scene("#E9DFC9", "#D8CBAF") +
   circle(24, 4, 2, P.ocre) +
   circle(72, 4, 2, P.ocre) +
   rect(10, 8, 34, 32, "#E7D9C0", 3) +
@@ -250,8 +244,7 @@ const optique =
 
 // 10. Showroom : mobilier sur mesure.
 const showroom =
-  rect(0, 0, 96, 72, "#E5C98F") +
-  rect(0, 58, 96, 14, "#D4B36E") +
+  scene("#E5C98F", "#D4B36E") +
   circle(22, 18, 10, P.terracotta) +
   circle(22, 18, 6, "#E5C98F") +
   `<path d="M12 58 Q12 26 32 26" stroke="${P.encre}" stroke-width="1.6" fill="none"/>` +
@@ -278,8 +271,7 @@ const showroom =
 
 // 11. Restaurant : banquette et tables.
 const restaurant =
-  rect(0, 0, 96, 72, "#C9A87C") +
-  rect(0, 58, 96, 14, "#B08F63") +
+  scene("#C9A87C", "#B08F63") +
   cord(58, 11) +
   dome(58, 14, 4, P.encre) +
   circle(58, 16, 1.5, P.ocre) +
@@ -307,8 +299,7 @@ const restaurant =
 
 // 12. Café : comptoir et suspensions.
 const cafe =
-  rect(0, 0, 96, 72, "#D3BE9C") +
-  rect(0, 58, 96, 14, "#BFA87F") +
+  scene("#D3BE9C", "#BFA87F") +
   cord(20, 13) +
   dome(20, 16, 4.5, P.terracotta) +
   cord(34, 11) +
@@ -335,8 +326,7 @@ const cafe =
 
 // 13. Bar : étagères et tabourets hauts.
 const bar =
-  rect(0, 0, 96, 72, P.bleuFonce) +
-  rect(0, 58, 96, 14, "#1E3040") +
+  scene(P.bleuFonce, "#1E3040") +
   cord(30, 9, "#8A6A4F") +
   circle(30, 12, 3.5, P.ocre) +
   glow(30, 12, 7, P.ocre) +
@@ -374,8 +364,7 @@ const bar =
 
 // 14. Bureau contemporain : bibliothèque.
 const bureau =
-  rect(0, 0, 96, 72, "#C9D6BE") +
-  rect(0, 58, 96, 14, "#B3C2A6") +
+  scene("#C9D6BE", "#B3C2A6") +
   rect(16, 10, 20, 14, P.ecru, 2) +
   `<path d="M18 22 Q26 12 34 22" stroke="${P.saugeFonce}" stroke-width="2" fill="none"/>` +
   circle(30, 14, 2.5, P.ocre) +
@@ -408,8 +397,7 @@ const bureau =
 
 // 15. Hall d'accueil : arche et fauteuil.
 const hall =
-  rect(0, 0, 96, 72, "#B9C6D2") +
-  rect(0, 58, 96, 14, "#A5B3C0") +
+  scene("#B9C6D2", "#A5B3C0") +
   circle(17, 24, 5.5, P.blanc) +
   circle(17, 24, 4, "#B9C6D2") +
   arch(32, 10, 34, 48, "#DCE4EA") +
@@ -431,8 +419,7 @@ const hall =
 
 // 16. Salle à manger : table et luminaire design.
 const salleAManger =
-  rect(0, 0, 96, 72, "#E3B49E") +
-  rect(0, 58, 96, 14, "#D19A80") +
+  scene("#E3B49E", "#D19A80") +
   cord(36, 9) +
   circle(36, 12, 3.5, P.blanc) +
   glow(36, 12, 6, P.blanc) +
@@ -461,7 +448,7 @@ const salleAManger =
   rect(8, 43, 14, 15, P.boisFonce, 2) +
   circle(15, 36, 2.5, P.ecru);
 
-export const ART_NAMES = [
+const ART_NAMES = [
   "Salon",
   "Cuisine",
   "Chambre",
@@ -499,7 +486,7 @@ const ART = [
   salleAManger,
 ];
 
-export type ArtVariant = "grid" | "row" | "quick" | "head" | "pick";
+type ArtVariant = "grid" | "row" | "quick" | "head" | "pick";
 
 function svgAt(index: number): string {
   return (
@@ -509,7 +496,7 @@ function svgAt(index: number): string {
   );
 }
 
-export function artAt(index: number, variant: ArtVariant): string {
+function artAt(index: number, variant: ArtVariant): string {
   return (
     `<span class="proj-art proj-art-${variant}">` +
     svgAt(index) +
@@ -537,7 +524,7 @@ function overrides(): Record<string, number> {
   }
 }
 
-export function projectArtIndex(id: number): number {
+function projectArtIndex(id: number): number {
   const choice = overrides()[String(id)];
   return Number.isInteger(choice) && choice >= 0 && choice < ART.length
     ? choice

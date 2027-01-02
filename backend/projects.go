@@ -27,6 +27,13 @@ EXISTS(SELECT 1 FROM notifications n WHERE n.document_id=d.id AND n.status='sent
 (SELECT n.status FROM notifications n WHERE n.document_id=d.id ORDER BY n.id DESC LIMIT 1) AS last_email_status,
 ` + reviewStatusSQL + ` AS status FROM documents d`
 
+// adminProject authentifie l'administrateur et vérifie l'accès au projet.
+func (a *App) adminProject(r *http.Request) (Session, int64) {
+	s, p := a.admin(r, true), pathID(r)
+	projectAccess(a.db, s, p)
+	return s, p
+}
+
 func (a *App) registerProjects(m *http.ServeMux) {
 	a.route(m, "GET /api/reviews/pending", func(w http.ResponseWriter, r *http.Request) any {
 		a.admin(r, false)
@@ -49,8 +56,7 @@ func (a *App) registerProjects(m *http.ServeMux) {
 	m.HandleFunc("DELETE /api/projects/{id}", a.purgeProject)
 	a.route(m, "PATCH /api/projects/{id}", a.patchProject)
 	a.route(m, "POST /api/projects/{id}/regenerate-link", func(w http.ResponseWriter, r *http.Request) any {
-		s, p := a.admin(r, true), pathID(r)
-		projectAccess(a.db, s, p)
+		s, p := a.adminProject(r)
 		return transact(a.db, func(q Store) any {
 			revokeClientAccessPermanently(q, p)
 			run(q, "UPDATE projects SET access_enabled=1,share_started=1 WHERE id=?", p)
@@ -59,8 +65,7 @@ func (a *App) registerProjects(m *http.ServeMux) {
 		})
 	})
 	a.route(m, "POST /api/projects/{id}/revoke-access", func(w http.ResponseWriter, r *http.Request) any {
-		s, p := a.admin(r, true), pathID(r)
-		projectAccess(a.db, s, p)
+		s, p := a.adminProject(r)
 		return transact(a.db, func(q Store) any {
 			revokeClientAccess(q, p)
 			audit(q, p, s.Name, "Accès client coupé", "Accès et sessions désactivés ; liens conservés")
@@ -68,8 +73,7 @@ func (a *App) registerProjects(m *http.ServeMux) {
 		})
 	})
 	a.route(m, "POST /api/projects/{id}/share-link", func(w http.ResponseWriter, r *http.Request) any {
-		s, p := a.admin(r, true), pathID(r)
-		projectAccess(a.db, s, p)
+		s, p := a.adminProject(r)
 		return transact(a.db, func(q Store) any {
 			project := one(q, "SELECT access_enabled,share_nonce,share_started FROM projects WHERE id=?", p)
 			if num(project["share_started"]) == 0 || num(project["access_enabled"]) == 0 {
@@ -142,8 +146,8 @@ func (a *App) getProject(w http.ResponseWriter, r *http.Request) any {
 	return project
 }
 func (a *App) patchProject(w http.ResponseWriter, r *http.Request) any {
-	s, p, b := a.admin(r, true), pathID(r), body(r)
-	projectAccess(a.db, s, p)
+	s, p := a.adminProject(r)
+	b := body(r)
 	return transact(a.db, func(q Store) any {
 		if v, ok := b["name"]; ok {
 			run(q, "UPDATE projects SET name=? WHERE id=?", clean(v, 160), p)
@@ -161,8 +165,8 @@ func (a *App) patchProject(w http.ResponseWriter, r *http.Request) any {
 	})
 }
 func (a *App) createPhase(w http.ResponseWriter, r *http.Request) any {
-	s, p, b := a.admin(r, true), pathID(r), body(r)
-	projectAccess(a.db, s, p)
+	s, p := a.adminProject(r)
+	b := body(r)
 	name := clean(b["name"], 160)
 	return transact(a.db, func(q Store) any {
 		if first(q, "SELECT 1 FROM phases WHERE project_id=? AND name=?", p, name) != nil {

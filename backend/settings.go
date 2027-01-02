@@ -29,6 +29,24 @@ func studioName(q Store) string {
 	return ""
 }
 
+// unlockedDocAccess refuse les documents dont la relecture est terminée.
+func unlockedDocAccess(q Store, s Session, id int64) Row {
+	d := docAccess(q, s, id)
+	if num(d["locked"]) != 0 {
+		fail(409, "La relecture de ce PDF est terminée.")
+	}
+	return d
+}
+
+// mailKind valide le modèle d'e-mail demandé (document ou relance).
+func mailKind(v any) string {
+	kind := str(v)
+	if kind != "document" && kind != "reminder" {
+		bad("Modèle invalide.")
+	}
+	return kind
+}
+
 func (a *App) registerSettings(m *http.ServeMux) {
 	a.route(m, "POST /api/admin/password", a.changeAdminPassword)
 	a.route(m, "GET /api/settings/smtp", a.getSMTP)
@@ -109,15 +127,9 @@ func (a *App) registerSettings(m *http.ServeMux) {
 	})
 	a.route(m, "POST /api/documents/{id}/notify", func(w http.ResponseWriter, r *http.Request) any {
 		s, id := a.admin(r, true), pathID(r)
-		kind := str(body(r)["kind"])
-		if kind != "document" && kind != "reminder" {
-			bad("Modèle invalide.")
-		}
+		kind := mailKind(body(r)["kind"])
 		return transact(a.db, func(q Store) any {
-			d := docAccess(q, s, id)
-			if num(d["locked"]) != 0 {
-				fail(409, "La relecture de ce PDF est terminée.")
-			}
+			d := unlockedDocAccess(q, s, id)
 			p := one(q, "SELECT email,access_enabled FROM projects WHERE id=?", d["project_id"])
 			if num(p["access_enabled"]) == 0 {
 				fail(409, "L’accès client est coupé.")
@@ -134,9 +146,7 @@ func (a *App) registerSettings(m *http.ServeMux) {
 	})
 	a.route(m, "GET /api/documents/{id}/email-preview", func(w http.ResponseWriter, r *http.Request) any {
 		s, id := a.admin(r, false), pathID(r)
-		if num(docAccess(a.db, s, id)["locked"]) != 0 {
-			fail(409, "La relecture de ce PDF est terminée.")
-		}
+		unlockedDocAccess(a.db, s, id)
 		n := one(a.db, "SELECT d.name AS doc,p.name AS project,p.email FROM documents d JOIN phases f ON f.id=d.phase_id JOIN projects p ON p.id=f.project_id WHERE d.id=?", id)
 		kind := r.URL.Query().Get("kind")
 		if kind == "" {
@@ -145,10 +155,7 @@ func (a *App) registerSettings(m *http.ServeMux) {
 				kind = "reminder"
 			}
 		}
-		n["kind"] = kind
-		if kind != "document" && kind != "reminder" {
-			bad("Modèle invalide.")
-		}
+		n["kind"] = mailKind(kind)
 		n["subject"], n["body"] = emailTemplates(a.db).message(kind)
 		n["link"] = a.cfg.requestURL(r) + "/r/[lien privé généré à l’envoi]"
 		n["smtp_configured"] = a.cfg.smtpSettings().Host != ""

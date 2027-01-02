@@ -342,7 +342,7 @@ func (a *App) changeAdminPassword(w http.ResponseWriter, r *http.Request) any {
 		return nil
 	})
 	http.SetCookie(w, a.cookie("", true))
-	return Row{"ok": true}
+	return ok()
 }
 
 func confirmedPassword(b Row) string {

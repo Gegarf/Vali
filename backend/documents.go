@@ -143,13 +143,6 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 	respond(w, 200, result)
 }
 
-func pdfHash(path string) string {
-	f, err := os.Open(path)
-	must(err)
-	defer f.Close()
-	return pdfHashFrom(f)
-}
-
 func pdfHashFrom(f io.Reader) string {
 	h := sha256.New()
 	_, err := io.Copy(h, f)

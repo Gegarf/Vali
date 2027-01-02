@@ -38,6 +38,7 @@ import {
   setStudioName,
   field,
   isAdmin,
+  httpStatus,
   previewProject,
   refreshNavigation,
   previewURL,
@@ -133,7 +134,7 @@ function loginPage(initial = false) {
       state.auth = await api<Auth>(initial ? "/setup" : "/login", "POST", data);
       await start();
     } catch (e) {
-      if ((e as { status?: number }).status === 409) {
+      if (httpStatus(e) === 409) {
         await start();
         toast((e as Error).message, "error");
         return;
@@ -181,7 +182,7 @@ function identitySetupPage() {
       );
       await start();
     } catch (e) {
-      if ((e as { status?: number }).status === 401) {
+      if (httpStatus(e) === 401) {
         endSession();
         return;
       }
@@ -245,7 +246,7 @@ async function openAdminView() {
       else await openDoc(id);
     } else await dashboard();
   } catch (e) {
-    const status = (e as { status?: number }).status;
+    const status = httpStatus(e);
     if (status !== 404 && status !== 403) throw e;
     history.replaceState(history.state, "", "/");
     await dashboard();
@@ -487,7 +488,7 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
 }
 
 function reportError(e: unknown) {
-  if ((e as { status?: number }).status === 401) endSession();
+  if (httpStatus(e) === 401) endSession();
   toast((e as Error).message, "error");
 }
 
@@ -644,7 +645,7 @@ async function refresh() {
       await refreshProjectView();
   } catch (e) {
     if (session !== state.auth || navigation !== state.navigationToken) return;
-    const status = (e as { status?: number }).status;
+    const status = httpStatus(e);
     if (status === 401) {
       endSession();
       toast("Votre session a expiré. Reconnectez-vous.", "error");
