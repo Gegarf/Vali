@@ -521,7 +521,7 @@ function projectNavigation() {
 function updateProjectNavigation(filter = "", q = "") {
   for (const [key, label] of projectFilters) {
     const button = $('button[data-category="' + key + '"]');
-    if (!button) return;
+    if (!button) continue;
     button.classList.toggle("active", key === filter);
     if (key === filter) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
@@ -588,14 +588,17 @@ function shell(content: string, crumb = "", view = "dashboard") {
           : 'title="Se déconnecter" aria-label="Se déconnecter"',
       ) +
       "</div>";
+  const admin = isAdmin();
   app.innerHTML =
     '<div class="shell"><aside class="sidebar">' +
-    brand(true) +
+    (admin ? "" : brand(true)) +
     sidebar +
-    '</aside><div class="content"><header class="topbar"><div class="crumb">' +
+    '</aside><div class="content"><header class="topbar"><div class="topbar-leading">' +
+    (admin ? brand(true) : "") +
+    '<div class="crumb">' +
     crumb +
-    "</div>" +
-    (isAdmin()
+    "</div></div>" +
+    (admin
       ? userMenu()
       : '<div class="row"><span class="pill">' +
         (previewing() ? "Aperçu client · Lecture seule" : "Espace client") +

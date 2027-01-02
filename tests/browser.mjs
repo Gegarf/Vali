@@ -1604,7 +1604,7 @@ try {
   if ((await a.title()) !== "Portail de relecture — Organisation navigateur")
     throw Error("Titre administrateur non personnalisé");
   await a
-    .locator(".sidebar .brand-name")
+    .locator(".topbar .brand-name")
     .filter({ hasText: "Portail de relecture" })
     .waitFor();
   await c.reload();

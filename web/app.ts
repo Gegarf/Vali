@@ -515,8 +515,11 @@ setSessionEnded(() => {
 });
 
 function toggleUserMenu(open: boolean) {
-  $("#userActions").hidden = !open;
-  $(".user-toggle").setAttribute("aria-expanded", String(open));
+  const actions = $("#userActions");
+  const toggle = $(".user-toggle");
+  if (!actions || !toggle) return;
+  actions.hidden = !open;
+  toggle.setAttribute("aria-expanded", String(open));
 }
 
 document.addEventListener("focusin", (e) => {
@@ -529,8 +532,9 @@ document.addEventListener("focusin", (e) => {
 
 document.addEventListener("click", (e) => {
   const target = e.target as Element;
-  if (target.closest(".user-toggle")) {
-    toggleUserMenu($("#userActions").hidden);
+  const userActions = $("#userActions");
+  if (target.closest(".user-toggle") && userActions) {
+    toggleUserMenu(userActions.hidden);
     return;
   }
   if (
@@ -548,9 +552,10 @@ document.addEventListener("click", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if ($("#userActions:not([hidden])") && e.key === "Escape") {
+  const userToggle = $(".user-toggle");
+  if ($("#userActions:not([hidden])") && e.key === "Escape" && userToggle) {
     toggleUserMenu(false);
-    $(".user-toggle").focus();
+    userToggle.focus();
     return;
   }
   if (
