@@ -306,6 +306,49 @@ try {
     0,
     "L’e-mail ne doit plus apparaître sous le nom du projet",
   );
+  const sidebar = a.locator("#studioSidebar");
+  const sidebarToggle = a.locator("#sidebarToggle");
+  const checkSidebar = async (collapsed) => {
+    await a.waitForFunction(
+      (compact) =>
+        document.querySelector("#studioSidebar")?.offsetWidth ===
+        (compact ? 56 : 244),
+      collapsed,
+    );
+    assert.equal(
+      await sidebarToggle.getAttribute("title"),
+      collapsed ? "Déployer le menu" : "Réduire le menu",
+    );
+    assert.equal(await a.locator("#projectNav").count(), 1);
+    assert.equal(await sidebar.locator(".brand").count(), 0);
+    assert.ok(await a.locator("header .brand-name").isVisible());
+    assert.equal(
+      await sidebar.locator(".nav-label").first().isVisible(),
+      !collapsed,
+    );
+  };
+  await checkSidebar(false);
+  const identityBox = await a.locator("header .brand").boundingBox();
+  await sidebarToggle.click();
+  await checkSidebar(true);
+  assert.deepEqual(await a.locator("header .brand").boundingBox(), identityBox);
+  assert.match(
+    await sidebar.locator('[data-category="all"]').getAttribute("title"),
+    /^Mes projets \(\d+\)$/,
+  );
+  assert.ok(
+    (await a.locator("#projectsList").boundingBox()).width >
+      projectsContentWidth,
+  );
+  await a.reload();
+  await checkSidebar(true);
+  await a.setViewportSize({ width: 390, height: 700 });
+  await sidebarToggle.waitFor({ state: "hidden" });
+  await sidebar.locator(".nav-label").first().waitFor();
+  await a.setViewportSize({ width: 1440, height: 950 });
+  await checkSidebar(true);
+  await sidebarToggle.click();
+  await checkSidebar(false);
   const adminStorage = await a.context().storageState();
   for (const width of [320, 390, 1440])
     await checkFeedback(width, adminStorage);
@@ -597,6 +640,10 @@ try {
   await a.reload();
   await a.locator("canvas.page-canvas").waitFor();
   assert.equal(a.url(), documentURL);
+  await a.getByRole("button", { name: "Menu des projets" }).click();
+  await sidebar.locator(".nav-label").first().waitFor();
+  await a.keyboard.press("Escape");
+  await sidebar.waitFor({ state: "hidden" });
   const commenter = a.getByRole("button", { name: "Commenter", exact: true });
   const draft = a.locator("#commentBody");
   const validate = a.getByRole("button", { name: "Terminer", exact: true });
@@ -765,6 +812,34 @@ try {
   await a.locator("canvas.page-canvas").waitFor();
   if (await a.getByRole("button", { name: "E-mail", exact: true }).count())
     throw Error("Le lecteur contient encore un bouton E-mail");
+  await checkSidebar(false);
+  if ((await a.locator("#pageInput").inputValue()) !== "2")
+    await a.locator('[data-action="next-page"]').click();
+  await a.locator('.canvas-wrap[data-page="2"]').waitFor();
+  await a.locator('[data-action="zoom-in"]').click();
+  await a.locator("#zoomVal").filter({ hasText: "125" }).waitFor();
+  await draft.fill("Test du menu");
+  const before = await a.locator("#canvasArea").boundingBox();
+  await sidebarToggle.click();
+  await checkSidebar(true);
+  await a.waitForFunction(
+    () =>
+      document.querySelector(".canvas-wrap").offsetWidth >
+      document.querySelector("#canvasArea").clientWidth,
+  );
+  assert.ok(
+    (await a.locator("#canvasArea").boundingBox()).width > before.width,
+  );
+  assert.equal(await draft.inputValue(), "Test du menu");
+  assert.equal(await a.locator("#pageInput").inputValue(), "2");
+  await draft.fill("");
+  await a.locator(".viewer-doc").filter({ hasText: "Détail B" }).click();
+  await a.locator(".viewer-title h3").filter({ hasText: "Détail B" }).waitFor();
+  await checkSidebar(true);
+  await a.locator(".viewer-doc").filter({ hasText: "Détail A" }).click();
+  await a.locator(".viewer-title h3").filter({ hasText: "Détail A" }).waitFor();
+  await sidebarToggle.click();
+  await checkSidebar(false);
   await a.getByRole("button", { name: "Retour au projet" }).click();
   await selectCommunicationDocument(a, "Envoyer un e-mail", "Détail A");
   await a
@@ -862,12 +937,28 @@ try {
   await a.locator(".doc-row").filter({ hasText: "Plan UI" }).click();
   await a.locator("#commentBody").waitFor({ state: "hidden" });
   await a.goto(BASE);
+  await sidebarToggle.click();
+  await checkSidebar(true);
+  const recentToggle = a.locator("#recentToggle");
+  await recentToggle.click();
+  await quickLinks.first().waitFor();
+  await a.keyboard.press("Escape");
+  await quickLinks.first().waitFor({ state: "hidden" });
+  await recentToggle.click();
+  await a.locator("h1").click();
+  assert.ok(await quickLinks.first().isHidden());
+  await recentToggle.click();
   await quickLinks.filter({ hasText: "Projet navigateur" }).click();
   await a
     .getByRole("heading", { name: "Projet navigateur", exact: true })
     .waitFor();
   await category("all").click();
+  await checkSidebar(true);
   await a.locator('.proj[data-id="' + p.id + '"]').click();
+  await a.locator(".phase-grid").waitFor();
+  await checkSidebar(true);
+  await sidebarToggle.click();
+  await checkSidebar(false);
   await a.locator('#recentList [aria-current="page"]').waitFor();
   assert.deepEqual(
     await a.evaluate(() =>

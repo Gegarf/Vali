@@ -89,6 +89,9 @@ const es = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => htmlEntities[c]);
 
 const paths = {
+  panel:
+    '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m7-11-3 3 3 3"/>',
+  recent: '<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
   folder:
     '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
@@ -496,7 +499,9 @@ function renderRecentProjects() {
     saveRecentProjects(projects.map((p) => p.id));
   const html = projects
     .map((p) => {
-      const current = state.view === "project" && state.project?.id === p.id;
+      const current =
+        (state.view === "project" || state.view === "viewer") &&
+        state.project?.id === p.id;
       return `<button class="nav-btn${current ? " active" : ""}" data-action="open-project" data-id="${p.id}" title="${es(p.name)}" ${current ? 'aria-current="page"' : ""}>${icon("folder")}<span>${es(p.name)}</span></button>`;
     })
     .join("");
@@ -505,12 +510,76 @@ function renderRecentProjects() {
   template.innerHTML = html;
   if (list.innerHTML !== template.innerHTML)
     list.replaceChildren(template.content);
-  recent.hidden = !projects.length;
+  if (!projects.length) list.textContent = "Aucun projet récent";
+}
+
+const sidebarKey = "vali.sidebar.collapsed";
+const desktop = matchMedia("(width > 820px)");
+let collapsed = false;
+try {
+  collapsed = localStorage.getItem(sidebarKey) === "true";
+} catch {
+  // Keep the choice in memory when storage is disabled.
+}
+
+function syncSidebar() {
+  const sidebar = $("#studioSidebar");
+  if (!sidebar) return;
+  const compact = desktop.matches && collapsed;
+  sidebar.closest(".shell")!.classList.toggle("collapsed", compact);
+  const toggle = $("#sidebarToggle");
+  toggle.title = compact ? "Déployer le menu" : "Réduire le menu";
+  toggle.setAttribute("aria-label", toggle.title);
+  toggle.setAttribute("aria-expanded", String(!compact));
+  $("#recentList").popover = compact ? "auto" : null;
+  sidebar.popover = !desktop.matches && state.view === "viewer" ? "auto" : null;
+}
+
+desktop.addEventListener("change", syncSidebar);
+
+function bindSidebar() {
+  if (!isAdmin()) return;
+  syncSidebar();
+  const shell = $(".shell");
+  shell.addEventListener("transitionend", (event) => {
+    if (event.target === shell) shell.classList.remove("sidebar-changing");
+  });
+  $("#sidebarToggle").onclick = () => {
+    if (matchMedia("(prefers-reduced-motion: no-preference)").matches)
+      shell.classList.add("sidebar-changing");
+    collapsed = !collapsed;
+    syncSidebar();
+    try {
+      localStorage.setItem(sidebarKey, String(collapsed));
+    } catch {
+      // Navigation remains available without persistent storage.
+    }
+  };
+  $("#recentToggle").onclick = (event) => {
+    const top = (event.currentTarget as HTMLElement).getBoundingClientRect()
+      .top;
+    $("#recentList").style.top =
+      Math.max(8, Math.min(top, innerHeight - 250)) + "px";
+  };
+  $("#projectNav").onclick = (event) => {
+    if ((event.target as Element).closest("[data-action]"))
+      $("#studioSidebar:popover-open, #recentList:popover-open")?.hidePopover();
+  };
+  if (state.view !== "dashboard") void refreshNavigation().catch(() => {});
+}
+
+function studioSidebar() {
+  return `<aside class="sidebar" id="studioSidebar">
+    <div class="sidebar-head"><div class="side-label">PROJETS</div>
+      <button id="sidebarToggle" aria-controls="projectNav">${icon("panel")}</button>
+    </div>
+    ${projectNavigation()}
+  </aside>`;
 }
 
 function projectNavigation() {
   return (
-    '<nav id="projectNav" aria-label="Projets"><div class="side-label">PROJETS</div>' +
+    '<nav id="projectNav" aria-label="Projets">' +
     projectFilters
       .map(
         ([key, label, symbol]) =>
@@ -519,7 +588,9 @@ function projectNavigation() {
       </button>`,
       )
       .join("") +
-    '<section id="recentProjects" hidden><div class="side-label">ACCÈS RAPIDE</div><div id="recentList"></div></section></nav>'
+    '<section id="recentProjects"><div class="side-label">ACCÈS RAPIDE</div><button id="recentToggle" class="nav-btn" title="Accès rapide" aria-label="Accès rapide" popovertarget="recentList">' +
+    icon("recent") +
+    '</button><div id="recentList"></div></section></nav>'
   );
 }
 
@@ -530,9 +601,9 @@ function updateProjectNavigation(filter = "", q = "") {
     button.classList.toggle("active", key === filter);
     if (key === filter) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
-    button.querySelector("small")!.textContent = String(
-      filteredProjects(key, q).length,
-    );
+    const total = filteredProjects(key, q).length;
+    button.querySelector("small")!.textContent = String(total);
+    button.title = label + " (" + total + ")";
     if (key === filter)
       $("#projectsHeading").textContent =
         key === "all" ? "Tous les projets" : label;
@@ -579,14 +650,14 @@ function shell(content: string, crumb = "", view = "dashboard") {
   if (view === "about") showURL("/a-propos");
   setPageTitle(view === "project" ? state.project!.name : "");
   const sidebar = isAdmin()
-    ? projectNavigation()
-    : '<nav><div class="side-label">ESPACE DE TRAVAIL</div><button class="nav-btn active" data-action="client-home">' +
+    ? studioSidebar()
+    : '<aside class="sidebar"><nav><div class="side-label">ESPACE DE TRAVAIL</div><button class="nav-btn active" data-action="client-home">' +
       icon("folder") +
-      '<span>Mon projet</span></button></nav>';
+      "<span>Mon projet</span></button></nav></aside>";
   app.innerHTML =
-    '<div class="shell studio-shell"><aside class="sidebar">' +
+    '<div class="shell studio-shell">' +
     sidebar +
-    '</aside><div class="content"><header class="topbar"><div class="topbar-leading">' +
+    '<div class="content"><header class="topbar"><div class="topbar-leading">' +
     brand(true) +
     '<div class="crumb">' +
     crumb +
@@ -595,8 +666,7 @@ function shell(content: string, crumb = "", view = "dashboard") {
     '</header><div class="mainpad">' +
     content +
     "</div></div></div>";
-  if (isAdmin() && view !== "dashboard")
-    void refreshNavigation().catch(() => {});
+  bindSidebar();
 }
 
 function empty(title: string, body: string, button = "", ic = "folder") {
@@ -738,6 +808,8 @@ export {
   showURL,
   toast,
   userMenu,
+  studioSidebar,
+  bindSidebar,
   rememberProject,
   renderRecentProjects,
   filteredProjects,

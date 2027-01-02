@@ -4,6 +4,8 @@ import {
   api,
   app,
   brand,
+  studioSidebar,
+  bindSidebar,
   userMenu,
   rememberProject,
   btn,
@@ -167,7 +169,7 @@ async function openDoc(id: number, knownProject?: Project) {
 function viewerSidebar() {
   const phases = state.project!.phases;
   return (
-    brand(true) +
+    (isAdmin() ? "" : brand(true)) +
     phases
       .map(
         (f) =>
@@ -202,6 +204,13 @@ function viewerHead() {
     ? "Masquer les documents"
     : "Afficher les documents";
   return (
+    (isAdmin()
+      ? '<div class="topbar-leading">' +
+        brand(true) +
+        '</div><button class="btn icon studio-mobile-toggle" aria-label="Menu des projets" popovertarget="studioSidebar">' +
+        icon("panel") +
+        "</button>"
+      : "") +
     btn(
       "toggle-documents",
       "",
@@ -275,8 +284,18 @@ function watchViewerWidth(area: HTMLElement) {
     updateCommentDivider();
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (area.isConnected && area.offsetWidth !== renderedWidth)
+      if (!area.isConnected || area.offsetWidth === renderedWidth) return;
+      const previous = area.querySelector<HTMLElement>(".canvas-wrap");
+      if (!isAdmin() || !previous) {
         renderPage().catch(showRenderError);
+        return;
+      }
+      // Keep the same point of the page at the top of the reading area.
+      const x = area.scrollLeft / previous.offsetWidth;
+      const y = area.scrollTop / previous.offsetHeight;
+      renderPage((wrap) => {
+        area.scrollTo(x * wrap.offsetWidth, y * wrap.offsetHeight);
+      }).catch(showRenderError);
     }, 150);
   });
   observer.observe(area, { box: "border-box" });
@@ -430,7 +449,7 @@ function bindZoomGestures(area: HTMLElement) {
 }
 
 function renderViewer() {
-  app.innerHTML =
+  const viewer =
     '<div class="viewer' +
     (documentsOpen ? " documents-open" : "") +
     '"><header id="viewerHead" class="viewer-head">' +
@@ -465,6 +484,10 @@ function renderViewer() {
     '</div></div><div id="canvasArea" class="canvas-area" tabindex="0" role="region" aria-label="Document PDF"><div id="pdfProgress" class="loading" role="status">' +
     loadingMessage +
     '</div></div></section><div id="commentDivider" class="comment-divider" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="commentPane" aria-label="Redimensionner la colonne de discussion" title="Glisser pour ajuster la largeur"></div><aside class="comment-pane" id="commentPane"></aside></div></div>';
+  app.innerHTML = isAdmin()
+    ? '<div class="shell studio-viewer">' + studioSidebar() + viewer + "</div>"
+    : viewer;
+  bindSidebar();
   $("#pageInput").onchange = (e) =>
     goPage(Number((e.target as HTMLInputElement).value)).catch(showRenderError);
   renderComments();
