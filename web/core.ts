@@ -648,14 +648,15 @@ function shell(content: string, crumb = "", view = "dashboard") {
   if (view === "dashboard") showURL("/");
   if (view === "settings") showURL("/parametres");
   if (view === "about") showURL("/a-propos");
-  setPageTitle(view === "project" ? state.project!.name : "");
+  const reader = view === "viewer";
+  if (!reader) setPageTitle(view === "project" ? state.project!.name : "");
   const sidebar = isAdmin()
     ? studioSidebar()
     : '<aside class="sidebar"><nav><div class="side-label">ESPACE DE TRAVAIL</div><button class="nav-btn active" data-action="client-home">' +
       icon("folder") +
       "<span>Mon projet</span></button></nav></aside>";
   app.innerHTML =
-    '<div class="shell studio-shell">' +
+    `<div class="shell studio-shell${reader ? " studio-viewer" : ""}">` +
     sidebar +
     '<div class="content"><header class="topbar"><div class="topbar-leading">' +
     brand(true) +
@@ -663,9 +664,9 @@ function shell(content: string, crumb = "", view = "dashboard") {
     crumb +
     "</div></div>" +
     userMenu() +
-    '</header><div class="mainpad">' +
-    content +
-    "</div></div></div>";
+    "</header>" +
+    (reader ? content : '<div class="mainpad">' + content + "</div>") +
+    "</div></div>";
   bindSidebar();
 }
 
@@ -808,8 +809,6 @@ export {
   showURL,
   toast,
   userMenu,
-  studioSidebar,
-  bindSidebar,
   rememberProject,
   renderRecentProjects,
   filteredProjects,

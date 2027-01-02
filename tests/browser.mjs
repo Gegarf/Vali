@@ -328,10 +328,21 @@ try {
     );
   };
   await checkSidebar(false);
-  const identityBox = await a.locator("header .brand").boundingBox();
+  const waitForDocument = (name) =>
+    a
+      .locator(".viewer-title h3")
+      .filter({ hasText: name })
+      .waitFor({ state: "attached" });
+  const barPositions = () =>
+    Promise.all(
+      [".topbar", ".topbar .brand", ".topbar .user-toggle"].map((selector) =>
+        a.locator(selector).boundingBox(),
+      ),
+    );
+  const dashboardBar = await barPositions();
   await sidebarToggle.click();
   await checkSidebar(true);
-  assert.deepEqual(await a.locator("header .brand").boundingBox(), identityBox);
+  assert.deepEqual(await barPositions(), dashboardBar);
   assert.match(
     await sidebar.locator('[data-category="all"]').getAttribute("title"),
     /^Mes projets \(\d+\)$/,
@@ -343,6 +354,7 @@ try {
   await a.reload();
   await checkSidebar(true);
   await a.setViewportSize({ width: 390, height: 700 });
+  const mobileBar = await barPositions();
   await sidebarToggle.waitFor({ state: "hidden" });
   await sidebar.locator(".nav-label").first().waitFor();
   await a.setViewportSize({ width: 1440, height: 950 });
@@ -640,6 +652,7 @@ try {
   await a.reload();
   await a.locator("canvas.page-canvas").waitFor();
   assert.equal(a.url(), documentURL);
+  assert.deepEqual(await barPositions(), mobileBar);
   await a.getByRole("button", { name: "Menu des projets" }).click();
   await sidebar.locator(".nav-label").first().waitFor();
   await a.keyboard.press("Escape");
@@ -715,7 +728,7 @@ try {
   await commenter.waitFor();
   await commenter.click();
   await a.locator("#documentPicker").selectOption({ label: "Détail B" });
-  await a.locator(".viewer-title h3").filter({ hasText: "Détail B" }).waitFor();
+  await waitForDocument("Détail B");
   const nextDocumentURL = a.url();
   await draft.waitFor({ state: "hidden" });
   await commenter.click();
@@ -729,7 +742,7 @@ try {
   assert.equal(await draft.inputValue(), "Brouillon de navigation");
   await draft.fill("");
   await a.goBack();
-  await a.locator(".viewer-title h3").filter({ hasText: "Détail A" }).waitFor();
+  await waitForDocument("Détail A");
   assert.equal(a.url(), documentURL);
   await a.goBack();
   await a
@@ -739,7 +752,7 @@ try {
   await a.goForward();
   await a.locator("canvas.page-canvas").waitFor();
   await a.goForward();
-  await a.locator(".viewer-title h3").filter({ hasText: "Détail B" }).waitFor();
+  await waitForDocument("Détail B");
   assert.equal(a.url(), nextDocumentURL);
   await a.getByRole("button", { name: "Retour au projet" }).click();
   await a.setViewportSize({ width: 1440, height: 950 });
@@ -813,6 +826,8 @@ try {
   if (await a.getByRole("button", { name: "E-mail", exact: true }).count())
     throw Error("Le lecteur contient encore un bouton E-mail");
   await checkSidebar(false);
+  assert.deepEqual(await barPositions(), dashboardBar);
+  assert.equal(await a.locator("header .pill").count(), 0);
   if ((await a.locator("#pageInput").inputValue()) !== "2")
     await a.locator('[data-action="next-page"]').click();
   await a.locator('.canvas-wrap[data-page="2"]').waitFor();
@@ -834,10 +849,10 @@ try {
   assert.equal(await a.locator("#pageInput").inputValue(), "2");
   await draft.fill("");
   await a.locator(".viewer-doc").filter({ hasText: "Détail B" }).click();
-  await a.locator(".viewer-title h3").filter({ hasText: "Détail B" }).waitFor();
+  await waitForDocument("Détail B");
   await checkSidebar(true);
   await a.locator(".viewer-doc").filter({ hasText: "Détail A" }).click();
-  await a.locator(".viewer-title h3").filter({ hasText: "Détail A" }).waitFor();
+  await waitForDocument("Détail A");
   await sidebarToggle.click();
   await checkSidebar(false);
   await a.getByRole("button", { name: "Retour au projet" }).click();
@@ -1460,11 +1475,7 @@ try {
   await a
     .getByText("Avis global lors de la validation.", { exact: true })
     .waitFor();
-  await checkReviewPill(
-    a.locator("#viewerHead"),
-    "Retour client",
-    reviewPillStyles.action,
-  );
+  assert.equal(await a.locator("header .pill").count(), 0);
   await checkReviewPill(
     a.locator(".conversation-decision"),
     "Retour client",
@@ -1563,14 +1574,13 @@ try {
     })
     .waitFor();
   const responseLabel = "Terminé";
-  for (const page of [a, c]) {
-    await checkReviewPill(
-      page.locator("#viewerHead"),
-      responseLabel,
-      reviewPillStyles.completed,
-    );
-    assert.equal(await page.locator("#viewerHead .pill").count(), 1);
-  }
+  assert.equal(await a.locator("header .pill").count(), 0);
+  await checkReviewPill(
+    c.locator("#viewerHead"),
+    responseLabel,
+    reviewPillStyles.completed,
+  );
+  assert.equal(await c.locator("#viewerHead .pill").count(), 1);
   await checkReviewPill(
     a.locator(".conversation-decision"),
     responseLabel,

@@ -477,12 +477,6 @@ dialog.preview-dialog[open]{display:flex;flex-direction:column}
 #recentList:popover-open{position:fixed;inset:auto auto auto calc(var(--rail-width) + 6px);margin:0;width:235px;max-height:calc(100dvh - 16px);padding:8px;border:1px solid var(--line);box-shadow:0 6px 24px #29292118}
 @media(width > 820px){
   .shell:has(#studioSidebar){--rail-width:56px;grid-template-columns:var(--sidebar-width) minmax(0,1fr)}
-  .studio-viewer{height:100dvh;grid-template-rows:65px minmax(0,1fr);grid-template-areas:"head head" "sidebar reader"}
-  .studio-viewer .viewer{display:contents}
-  .studio-viewer .viewer-head{grid-area:head}
-  .studio-viewer .viewer-layout{grid-area:reader;min-width:0}
-  .studio-viewer #studioSidebar{grid-area:sidebar;top:65px;height:calc(100dvh - 65px)}
-  .studio-viewer .topbar-leading{max-width:30%}
   #studioSidebar .side-label{margin-bottom:6px}
   #studioSidebar .sidebar-head .side-label{margin-bottom:0}
   #studioSidebar{overflow-x:hidden}
@@ -501,6 +495,11 @@ dialog.preview-dialog[open]{display:flex;flex-direction:column}
 @media(width > 820px) and (prefers-reduced-motion:no-preference){
   .shell.sidebar-changing{transition:grid-template-columns 175ms ease}
 }
+.studio-viewer{height:100dvh}
+.studio-viewer .viewer{grid-area:main;height:auto;min-width:0;min-height:0}
+.studio-viewer .crumb{color:var(--ink)}
+.studio-viewer .viewer-title{flex:auto}
+.studio-viewer .topbar-leading>.brand{max-width:40vw;flex:none}
 /* Réutiliser le tiroir existant lorsque le lecteur manque de place. */
 @media(820px < width <= 1040px){
   .studio-viewer .viewer-documents-toggle{display:inline-flex}
@@ -509,9 +508,10 @@ dialog.preview-dialog[open]{display:flex;flex-direction:column}
   .studio-viewer .documents-open .viewer-side{display:block;position:absolute;inset:0 auto 0 0;width:min(280px,85vw);z-index:30;box-shadow:8px 0 24px #02020224}
 }
 @media(max-width:820px){
-  #studioSidebar .sidebar-head,.studio-viewer .viewer-head .topbar-leading{display:none}
+  #studioSidebar .sidebar-head,.studio-viewer .viewer-title{display:none}
   #studioSidebar+.content>.topbar{position:relative}
-  .studio-viewer{display:block}
+  .studio-viewer{grid-template-rows:auto minmax(0,1fr);grid-template-areas:"topbar" "main"}
+  .studio-viewer .topbar-leading>.crumb{display:flex;gap:2px;margin-left:auto;border:0;padding:0;flex:none}
   .btn.studio-mobile-toggle{display:inline-flex}
   .studio-viewer #studioSidebar:not(:popover-open){display:none}
   .studio-viewer #studioSidebar:popover-open{position:fixed;inset:60px 8px auto;margin:0;height:auto;max-height:calc(100dvh - 72px);width:auto;border:1px solid var(--line);padding:10px;box-shadow:0 6px 24px #29292118;overflow:auto}

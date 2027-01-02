@@ -4,8 +4,7 @@ import {
   api,
   app,
   brand,
-  studioSidebar,
-  bindSidebar,
+  shell,
   userMenu,
   rememberProject,
   btn,
@@ -198,16 +197,14 @@ function viewerSidebar() {
   );
 }
 
-function viewerHead() {
-  let d = state.doc!;
+function viewerNavigation() {
+  const d = state.doc!;
   const documentsLabel = documentsOpen
     ? "Masquer les documents"
     : "Afficher les documents";
   return (
     (isAdmin()
-      ? '<div class="topbar-leading">' +
-        brand(true) +
-        '</div><button class="btn icon studio-mobile-toggle" aria-label="Menu des projets" popovertarget="studioSidebar">' +
+      ? '<button class="btn icon studio-mobile-toggle" aria-label="Menu des projets" popovertarget="studioSidebar">' +
         icon("panel") +
         "</button>"
       : "") +
@@ -237,8 +234,15 @@ function viewerHead() {
     es(d.phase_name) +
     "</small><h3>" +
     es(d.name) +
-    '</h3></div><div class="row">' +
-    pill(d.decisions[0]?.status || "review") +
+    "</h3></div>"
+  );
+}
+
+function clientViewerHead() {
+  return (
+    viewerNavigation() +
+    '<div class="row">' +
+    pill(state.doc!.decisions[0]?.status || "review") +
     (previewing() ? '<span class="pill">Aperçu client</span>' : "") +
     userMenu() +
     "</div>"
@@ -452,9 +456,12 @@ function renderViewer() {
   const viewer =
     '<div class="viewer' +
     (documentsOpen ? " documents-open" : "") +
-    '"><header id="viewerHead" class="viewer-head">' +
-    viewerHead() +
-    "</header>" +
+    '">' +
+    (isAdmin()
+      ? ""
+      : '<header id="viewerHead" class="viewer-head">' +
+        clientViewerHead() +
+        "</header>") +
     documentPicker() +
     '<div class="viewer-layout"><aside class="viewer-side" id="viewerDocuments">' +
     viewerSidebar() +
@@ -484,10 +491,8 @@ function renderViewer() {
     '</div></div><div id="canvasArea" class="canvas-area" tabindex="0" role="region" aria-label="Document PDF"><div id="pdfProgress" class="loading" role="status">' +
     loadingMessage +
     '</div></div></section><div id="commentDivider" class="comment-divider" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="commentPane" aria-label="Redimensionner la colonne de discussion" title="Glisser pour ajuster la largeur"></div><aside class="comment-pane" id="commentPane"></aside></div></div>';
-  app.innerHTML = isAdmin()
-    ? '<div class="shell studio-viewer">' + studioSidebar() + viewer + "</div>"
-    : viewer;
-  bindSidebar();
+  if (isAdmin()) shell(viewer, viewerNavigation(), "viewer");
+  else app.innerHTML = viewer;
   $("#pageInput").onchange = (e) =>
     goPage(Number((e.target as HTMLInputElement).value)).catch(showRenderError);
   renderComments();
@@ -1014,11 +1019,14 @@ async function reloadDoc(force = false) {
   if (
     renamed ||
     updated.project_name !== previous.project_name ||
-    updated.phase_name !== previous.phase_name ||
-    updated.locked !== previous.locked ||
-    status !== (previous.decisions[0]?.status || "review")
-  )
-    $("#viewerHead").innerHTML = viewerHead();
+    updated.phase_name !== previous.phase_name
+  ) {
+    $(".viewer-title small").textContent =
+      updated.project_name + " / " + updated.phase_name;
+    $(".viewer-title h3").textContent = updated.name;
+  }
+  if (!isAdmin() && status !== (previous.decisions[0]?.status || "review"))
+    $("#viewerHead").innerHTML = clientViewerHead();
 
   const writable = canWrite();
   if (!writable) state.draft = null;
