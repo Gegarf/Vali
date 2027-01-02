@@ -152,7 +152,7 @@ function btn(action: string, label: string, ic = "", cls = "", extra = "") {
   );
 }
 
-function brand(home = false) {
+function brand(home = false, hideLogo = false) {
   return (
     (home
       ? '<a class="brand" href="' +
@@ -161,7 +161,7 @@ function brand(home = false) {
         (isAdmin() ? "dashboard" : "client-home") +
         '" title="Retour à l’accueil" aria-label="Retour à l’accueil">'
       : '<div class="brand">') +
-    (home && isAdmin()
+    (hideLogo || (home && isAdmin())
       ? ""
       : '<img src="/logo" class="studio-logo" alt="' +
         es(studioName || "Vali") +
@@ -650,16 +650,15 @@ function shell(content: string, crumb = "", view = "dashboard") {
   if (view === "about") showURL("/a-propos");
   const reader = view === "viewer";
   if (!reader) setPageTitle(view === "project" ? state.project!.name : "");
-  const sidebar = isAdmin()
-    ? studioSidebar()
-    : '<aside class="sidebar"><nav><div class="side-label">ESPACE DE TRAVAIL</div><button class="nav-btn active" data-action="client-home">' +
-      icon("folder") +
-      "<span>Mon projet</span></button></nav></aside>";
+  const admin = isAdmin();
+  const sidebar = admin ? studioSidebar() : "";
   app.innerHTML =
-    `<div class="shell studio-shell${reader ? " studio-viewer" : ""}">` +
+    `<div class="shell studio-shell${reader ? " studio-viewer" : ""}${admin ? "" : " client-shell"}">` +
     sidebar +
-    '<div class="content"><header class="topbar"><div class="topbar-leading">' +
-    brand(true) +
+    '<div class="content"><header class="topbar"' +
+    (reader ? ' id="viewerHead"' : "") +
+    '><div class="topbar-leading">' +
+    brand(true, true) +
     '<div class="crumb">' +
     crumb +
     "</div></div>" +

@@ -2,10 +2,7 @@ import type { Doc, PdfPage, Project } from "./types";
 import {
   $,
   api,
-  app,
-  brand,
   shell,
-  userMenu,
   rememberProject,
   btn,
   date,
@@ -168,7 +165,6 @@ async function openDoc(id: number, knownProject?: Project) {
 function viewerSidebar() {
   const phases = state.project!.phases;
   return (
-    (isAdmin() ? "" : brand(true)) +
     phases
       .map(
         (f) =>
@@ -235,17 +231,6 @@ function viewerNavigation() {
     "</small><h3>" +
     es(d.name) +
     "</h3></div>"
-  );
-}
-
-function clientViewerHead() {
-  return (
-    viewerNavigation() +
-    '<div class="row">' +
-    pill(state.doc!.decisions[0]?.status || "review") +
-    (previewing() ? '<span class="pill">Aperçu client</span>' : "") +
-    userMenu() +
-    "</div>"
   );
 }
 
@@ -457,11 +442,6 @@ function renderViewer() {
     '<div class="viewer' +
     (documentsOpen ? " documents-open" : "") +
     '">' +
-    (isAdmin()
-      ? ""
-      : '<header id="viewerHead" class="viewer-head">' +
-        clientViewerHead() +
-        "</header>") +
     documentPicker() +
     '<div class="viewer-layout"><aside class="viewer-side" id="viewerDocuments">' +
     viewerSidebar() +
@@ -491,8 +471,7 @@ function renderViewer() {
     '</div></div><div id="canvasArea" class="canvas-area" tabindex="0" role="region" aria-label="Document PDF"><div id="pdfProgress" class="loading" role="status">' +
     loadingMessage +
     '</div></div></section><div id="commentDivider" class="comment-divider" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="commentPane" aria-label="Redimensionner la colonne de discussion" title="Glisser pour ajuster la largeur"></div><aside class="comment-pane" id="commentPane"></aside></div></div>';
-  if (isAdmin()) shell(viewer, viewerNavigation(), "viewer");
-  else app.innerHTML = viewer;
+  shell(viewer, viewerNavigation(), "viewer");
   $("#pageInput").onchange = (e) =>
     goPage(Number((e.target as HTMLInputElement).value)).catch(showRenderError);
   renderComments();
@@ -1025,9 +1004,6 @@ async function reloadDoc(force = false) {
       updated.project_name + " / " + updated.phase_name;
     $(".viewer-title h3").textContent = updated.name;
   }
-  if (!isAdmin() && status !== (previous.decisions[0]?.status || "review"))
-    $("#viewerHead").innerHTML = clientViewerHead();
-
   const writable = canWrite();
   if (!writable) state.draft = null;
   $(".canvas-wrap")?.classList.toggle("readonly", !writable);

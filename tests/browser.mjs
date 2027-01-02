@@ -322,6 +322,7 @@ try {
     assert.equal(await a.locator("#projectNav").count(), 1);
     assert.equal(await sidebar.locator(".brand").count(), 0);
     assert.ok(await a.locator("header .brand-name").isVisible());
+    assert.equal(await a.locator(".topbar .studio-logo").count(), 0);
     assert.equal(
       await sidebar.locator(".nav-label").first().isVisible(),
       !collapsed,
@@ -1024,6 +1025,16 @@ try {
   if (new URL(c.url()).search)
     throw Error("Le retour à l’accueil conserve l’adresse du document");
   assert.equal(await c.locator(".studio-shell").count(), 1);
+  assert.equal(
+    await c.locator(".sidebar").count(),
+    0,
+    "Le client ne doit pas avoir de barre Espace de travail",
+  );
+  assert.equal(
+    await c.locator(".topbar .studio-logo").count(),
+    0,
+    "L’en-tête client doit reprendre l’identité textuelle du studio",
+  );
   const clientMenu = c.getByRole("button", { name: "Menu client", exact: true });
   await clientMenu.click();
   await c.locator("#userActions").getByText("Mon projet", { exact: true }).waitFor();
@@ -1043,6 +1054,15 @@ try {
   c.off("page", trackClientPopup);
   assert.equal(clientPopup, false, "Le PDF doit s’ouvrir dans la fenêtre cliente");
   await c.locator("canvas.page-canvas").waitFor();
+  assert.equal(await c.locator(".studio-shell.client-shell").count(), 1);
+  assert.equal(await c.locator("#studioSidebar").count(), 0);
+  assert.ok(await c.locator("header#viewerHead .brand-name").isVisible());
+  assert.equal(
+    await c.locator(".topbar .pill").count(),
+    0,
+    "La barre supérieure ne doit pas afficher de badge de statut",
+  );
+  assert.equal(await c.locator(".viewer-side").count(), 1);
   await c.locator("#canvasArea").evaluate((area) => {
     const observer = new MutationObserver(() => {
       const canvas = area.querySelector("canvas");
@@ -1445,11 +1465,7 @@ try {
   await c
     .getByText("Avis global lors de la validation.", { exact: true })
     .waitFor();
-  await checkReviewPill(
-    c.locator("#viewerHead"),
-    "Validé par le client",
-    reviewPillStyles.completed,
-  );
+  assert.equal(await c.locator(".topbar .pill").count(), 0);
   await checkReviewPill(
     c.locator(".conversation-decision"),
     "Validé par le client",
@@ -1576,12 +1592,7 @@ try {
     .waitFor();
   const responseLabel = "Terminé";
   assert.equal(await a.locator("header .pill").count(), 0);
-  await checkReviewPill(
-    c.locator("#viewerHead"),
-    responseLabel,
-    reviewPillStyles.completed,
-  );
-  assert.equal(await c.locator("#viewerHead .pill").count(), 1);
+  assert.equal(await c.locator(".topbar .pill").count(), 0);
   await checkReviewPill(
     a.locator(".conversation-decision"),
     responseLabel,

@@ -516,3 +516,17 @@ dialog.preview-dialog[open]{display:flex;flex-direction:column}
   .studio-viewer #studioSidebar:not(:popover-open){display:none}
   .studio-viewer #studioSidebar:popover-open{position:fixed;inset:60px 8px auto;margin:0;height:auto;max-height:calc(100dvh - 72px);width:auto;border:1px solid var(--line);padding:10px;box-shadow:0 6px 24px #29292118;overflow:auto}
 }
+
+/* Le client utilise le même en-tête, sans colonne de navigation latérale. */
+.shell.client-shell{grid-template-columns:minmax(0,1fr)}
+.shell.client-shell>.content{display:contents}
+.shell.client-shell>.content>.topbar{grid-area:topbar;position:relative}
+.shell.client-shell>.content>.mainpad,.shell.client-shell .viewer{grid-area:main}
+.shell.client-shell header .topbar-leading>.brand{min-width:0;flex-shrink:1}
+.shell.client-shell header .brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:821px){
+  .shell.client-shell{grid-template-rows:70px minmax(0,1fr);grid-template-areas:"topbar" "main"}
+}
+@media(max-width:820px){
+  .shell.client-shell{grid-template-rows:auto minmax(0,1fr);grid-template-areas:"topbar" "main"}
+}
