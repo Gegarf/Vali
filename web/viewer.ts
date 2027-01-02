@@ -17,6 +17,7 @@ import {
   pill,
   previewURL,
   previewing,
+  projectsRoot,
   state,
   studioName,
   textarea,
@@ -194,7 +195,6 @@ function viewerSidebar() {
 }
 
 function viewerNavigation() {
-  const d = state.doc!;
   const documentsLabel = documentsOpen
     ? "Masquer les documents"
     : "Afficher les documents";
@@ -217,20 +217,23 @@ function viewerNavigation() {
         documentsOpen +
         '"',
     ) +
-    btn(
-      "back-project",
-      "",
-      "back",
-      "icon",
-      'title="Retour au projet" aria-label="Retour au projet"',
-    ) +
-    '<div class="viewer-title"><small>' +
+    viewerBreadcrumb()
+  );
+}
+
+function viewerBreadcrumb() {
+  const d = state.doc!;
+  return (
+    '<nav class="viewer-title viewer-breadcrumb" aria-label="Fil d’Ariane">' +
+    projectsRoot() +
+    icon("chevron") +
+    '<button type="button" class="viewer-breadcrumb-project" data-action="back-project" title="Retour au projet">' +
     es(d.project_name) +
-    " / " +
-    es(d.phase_name) +
-    "</small><h3>" +
+    "</button>" +
+    icon("chevron") +
+    '<h3 aria-current="page">' +
     es(d.name) +
-    "</h3></div>"
+    "</h3></nav>"
   );
 }
 
@@ -1000,8 +1003,8 @@ async function reloadDoc(force = false) {
     updated.project_name !== previous.project_name ||
     updated.phase_name !== previous.phase_name
   ) {
-    $(".viewer-title small").textContent =
-      updated.project_name + " / " + updated.phase_name;
+    const projectCrumb = $(".viewer-breadcrumb-project");
+    if (projectCrumb) projectCrumb.textContent = updated.project_name;
     $(".viewer-title h3").textContent = updated.name;
   }
   const writable = canWrite();

@@ -23,6 +23,16 @@ const reviewPillStyles = {
   completed: ["rgb(232, 240, 227)", "rgb(63, 98, 54)", "400"],
 };
 
+async function checkChevronSize(locator) {
+  assert.deepEqual(
+    await locator.first().evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return { width: box.width, height: box.height };
+    }),
+    { width: 12, height: 12 },
+  );
+}
+
 async function checkReviewPill(scope, label, expectedStyle) {
   const badge = scope
     .locator(".pill")
@@ -355,7 +365,6 @@ try {
   await a.reload();
   await checkSidebar(true);
   await a.setViewportSize({ width: 390, height: 700 });
-  const mobileBar = await barPositions();
   await sidebarToggle.waitFor({ state: "hidden" });
   await sidebar.locator(".nav-label").first().waitFor();
   await a.setViewportSize({ width: 1440, height: 950 });
@@ -579,7 +588,7 @@ try {
   assert.equal(await a.locator(".compact-review").count(), 0);
   await a.setViewportSize({ width: 1440, height: 950 });
   // Dépôt individuel, aperçu client sans changement de session, prévisualisation d'e-mail.
-  await a.getByRole("button", { name: "Retour au projet" }).click();
+  await a.locator(".viewer-breadcrumb-project").click();
   for (const name of ["Détail A", "Détail B"]) {
     await a
       .locator(".phase")
@@ -594,7 +603,7 @@ try {
     });
     await a.getByRole("button", { name: "Téléverser le PDF" }).click();
     await a.locator("canvas.page-canvas").waitFor();
-    await a.getByRole("button", { name: "Retour au projet" }).click();
+    await a.locator(".viewer-breadcrumb-project").click();
   }
   await a.waitForURL(/\/projets\/\d+$/);
   const projectURL = a.url();
@@ -651,10 +660,19 @@ try {
   const documentURL = a.url();
   assert.match(new URL(documentURL).pathname, /^\/documents\/\d+$/);
   assert.match(await a.title(), /^Détail A — /);
+  assert.equal(await a.locator(".viewer-breadcrumb h3").textContent(), "Détail A");
+  assert.equal(
+    await a.locator(".viewer-breadcrumb [data-action=dashboard]").textContent(),
+    "Projets",
+  );
+  assert.equal(await a.locator(".viewer-breadcrumb-project").count(), 1);
+  assert.equal(await a.locator(".btn[data-action=back-project]").count(), 0);
+  await checkChevronSize(a.locator(".viewer-breadcrumb > .icon"));
+  const viewerMobileBar = await barPositions();
   await a.reload();
   await a.locator("canvas.page-canvas").waitFor();
   assert.equal(a.url(), documentURL);
-  assert.deepEqual(await barPositions(), mobileBar);
+  assert.deepEqual(await barPositions(), viewerMobileBar);
   await a.getByRole("button", { name: "Menu des projets" }).click();
   await sidebar.locator(".nav-label").first().waitFor();
   await a.keyboard.press("Escape");
@@ -756,7 +774,7 @@ try {
   await a.goForward();
   await waitForDocument("Détail B");
   assert.equal(a.url(), nextDocumentURL);
-  await a.getByRole("button", { name: "Retour au projet" }).click();
+  await a.locator(".viewer-breadcrumb-project").click();
   await a.setViewportSize({ width: 1440, height: 950 });
   await a.getByRole("button", { name: "Aperçu client", exact: true }).click();
   const previewDialog = a.locator("dialog.preview-dialog");
@@ -857,7 +875,7 @@ try {
   await waitForDocument("Détail A");
   await sidebarToggle.click();
   await checkSidebar(false);
-  await a.getByRole("button", { name: "Retour au projet" }).click();
+  await a.locator(".viewer-breadcrumb-project").click();
   await selectCommunicationDocument(a, "Envoyer un e-mail", "Détail A");
   await a
     .locator("#mailPreview strong")
@@ -1025,6 +1043,9 @@ try {
   if (new URL(c.url()).search)
     throw Error("Le retour à l’accueil conserve l’adresse du document");
   assert.equal(await c.locator(".studio-shell").count(), 1);
+  assert.equal(await c.locator(".topbar .crumb .crumb-root").textContent(), "Projets");
+  assert.equal(await c.locator(".topbar .crumb strong").count(), 1);
+  await checkChevronSize(c.locator(".topbar .crumb > .icon"));
   assert.equal(
     await c.locator(".sidebar").count(),
     0,
@@ -1057,6 +1078,16 @@ try {
   assert.equal(await c.locator(".studio-shell.client-shell").count(), 1);
   assert.equal(await c.locator("#studioSidebar").count(), 0);
   assert.ok(await c.locator("header#viewerHead .brand-name").isVisible());
+  assert.equal(await c.locator(".viewer-breadcrumb h3").textContent(), d.name);
+  assert.equal(
+    await c.locator(".viewer-breadcrumb .crumb-root").textContent(),
+    "Projets",
+  );
+  assert.equal(await c.locator(".viewer-breadcrumb-project").count(), 1);
+  assert.equal(
+    await c.locator(".viewer-breadcrumb [data-action=dashboard]").count(),
+    0,
+  );
   assert.equal(
     await c.locator(".topbar .pill").count(),
     0,
@@ -1551,7 +1582,7 @@ try {
     .waitFor();
   if (await a.getByRole("button", { name: "E-mail", exact: true }).count())
     throw Error("Le lecteur contient encore un bouton E-mail");
-  await a.getByRole("button", { name: "Retour au projet" }).click();
+  await a.locator(".viewer-breadcrumb-project").click();
   if (await a.locator('[data-action="notify-client"]').count())
     throw Error("Ancien bouton d’e-mail encore présent sur un PDF");
   await a.locator('[data-action="project-mail"]').click();
@@ -1602,7 +1633,7 @@ try {
     throw Error("Le client peut encore commenter après verrouillage");
   if (await c.getByRole("button", { name: "Valider", exact: true }).count())
     throw Error("Le client peut valider après verrouillage");
-  await a.getByRole("button", { name: "Retour au projet" }).click();
+  await a.locator(".viewer-breadcrumb-project").click();
   await checkCompletedDocument(a, d.id, responseLabel);
   const lockedClient = await c.context().newPage();
   await lockedClient.goto(BASE + "/projet");

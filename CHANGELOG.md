@@ -13,6 +13,7 @@
 - La liste des projets utilise toute la largeur disponible, sans e-mail redondant sous le nom de chaque projet.
 - L’aperçu client s’ouvre dans une modale responsive avec iframe et bouton de fermeture ; le framing same-origin est limité à cette route avec une session administrateur valide et un projet actif.
 - L’affichage client reprend l’en-tête global du studio sans logo ni barre « Espace de travail » ; la visionneuse conserve sa barre des documents dépliable sur écran étroit et les projets redeviennent des cartes en grille. Les badges de statut sont retirés de la barre supérieure pour les deux rôles.
+- La barre de navigation présente `Projets > Nom du projet > Nom du document` pour les administrateurs et les clients, avec une adaptation responsive des noms longs. La flèche de retour isolée est supprimée ; le nom du projet assure ce retour.
 
 ## 1.1.1 — Statut de fin de relecture
 

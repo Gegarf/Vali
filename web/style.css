@@ -530,3 +530,23 @@ dialog.preview-dialog[open]{display:flex;flex-direction:column}
 @media(max-width:820px){
   .shell.client-shell{grid-template-rows:auto minmax(0,1fr);grid-template-areas:"topbar" "main"}
 }
+
+/* Fil d'Ariane commun aux fiches projet et à la visionneuse. */
+.viewer-breadcrumb{display:flex;align-items:center;gap:7px;min-width:0;flex:1}
+.topbar-leading>.crumb>.icon,.viewer-breadcrumb>.icon{width:12px;height:12px;flex:none}
+.viewer-breadcrumb button,.viewer-breadcrumb .crumb-root,.viewer-breadcrumb h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.viewer-breadcrumb-project{max-width:220px}
+.viewer-breadcrumb h3{max-width:260px;font-size:13px;font-weight:600;color:var(--ink)}
+@media(max-width:820px){
+  .studio-viewer .viewer-breadcrumb{display:flex}
+  .studio-viewer .topbar-leading>.crumb{flex:1;min-width:0}
+  .viewer-breadcrumb-project{max-width:160px}
+  .viewer-breadcrumb h3{max-width:180px}
+}
+@media(max-width:560px){
+  .studio-viewer .topbar-leading{flex-wrap:wrap;row-gap:6px}
+  .studio-viewer .topbar-leading>.crumb{display:contents}
+  .studio-viewer .viewer-breadcrumb{flex:0 0 100%;order:3;gap:4px}
+  .studio-viewer .viewer-breadcrumb-project{max-width:120px}
+  .studio-viewer .viewer-breadcrumb h3{max-width:140px}
+}

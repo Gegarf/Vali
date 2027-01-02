@@ -152,6 +152,12 @@ function btn(action: string, label: string, ic = "", cls = "", extra = "") {
   );
 }
 
+function projectsRoot() {
+  return isAdmin()
+    ? '<button type="button" data-action="dashboard">Projets</button>'
+    : '<span class="crumb-root">Projets</span>';
+}
+
 function brand(home = false, hideLogo = false) {
   return (
     (home
@@ -795,6 +801,7 @@ export {
   previewURL,
   previewing,
   projectShareState,
+  projectsRoot,
   setPortalName,
   setStudioName,
   studioName,

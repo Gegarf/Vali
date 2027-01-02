@@ -32,6 +32,7 @@ import {
   pill,
   previewURL,
   projectShareState,
+  projectsRoot,
   showURL,
   shell,
   state,
@@ -357,9 +358,8 @@ function renderProject() {
     "</div>";
   shell(
     content,
-    (admin
-      ? '<button data-action="dashboard">Projets</button>' + icon("chevron")
-      : "") +
+    projectsRoot() +
+      icon("chevron") +
       "<strong>" +
       es(p.name) +
       "</strong>",
