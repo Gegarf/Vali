@@ -1,4 +1,4 @@
-import type { Doc, PdfPage, Project } from "./types";
+import type { Doc, PdfLoadingTask, PdfPage, Project } from "./types";
 import {
   $,
   api,
@@ -138,10 +138,11 @@ async function openDoc(id: number, knownProject?: Project) {
   const docId = doc.id;
   const canvasArea = $("#canvasArea");
   const progress = $("#pdfProgress");
+  let loadingTask: PdfLoadingTask | undefined;
   try {
     const pdfjs = await loadPDFJs();
     if (token !== state.renderToken) return;
-    const loadingTask = pdfTasks.loadDocument(
+    loadingTask = pdfTasks.loadDocument(
       pdfjs,
       previewURL("/api/documents/" + id + "/file"),
       progress,
@@ -159,6 +160,12 @@ async function openDoc(id: number, knownProject?: Project) {
     state.pdf = pdf;
     await renderPage();
   } catch (e) {
+    // Libère le worker si le chargement a échoué ; conserve le document
+    // déjà ouvert si l'erreur vient du rendu.
+    if (loadingTask && !state.pdf) {
+      const destruction = pdfTasks.destroyLoadingTask(loadingTask);
+      if (destruction) await destruction.catch(() => {});
+    }
     if (canvasArea.isConnected && state.doc?.id === docId)
       canvasArea.innerHTML =
         '<div class="empty"><h3>Impossible de lire ce PDF</h3><p>' +
