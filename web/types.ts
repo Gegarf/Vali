@@ -13,6 +13,7 @@ export interface ProjectBase {
   email: string;
   created_at: string;
   share_state?: ShareState;
+  art?: number | null;
 }
 export interface ProjectSummary extends ProjectBase {
   phases: number;

@@ -39,7 +39,7 @@ import {
   toast,
 } from "./core";
 import { closePDF } from "./viewer";
-import { projectArt } from "./art";
+import { artPicker, projectArt } from "./art";
 import {
   communicationBar,
   refreshCommunicationBar,
@@ -278,7 +278,7 @@ function projectRowsHTML(projects: ProjectSummary[]) {
           '<button class="proj-row" data-action="open-project" data-id="' +
           p.id +
           '"><span class="proj-row-main">' +
-          projectArt(p.id, "row") +
+          projectArt(p.id, "row", p.art) +
           '<span class="proj-row-name"><strong>' +
           es(p.name) +
           "</strong>" +
@@ -329,7 +329,7 @@ function renderProject(refreshBar = true) {
   const docs = phases.reduce((total, f) => total + f.documents.length, 0);
   let content =
     '<div class="page-head"><div class="row proj-head-main">' +
-    projectArt(p.id, "row") +
+    (admin ? projectArt(p.id, "head", p.art) : "") +
     "<div><div class=\"eyebrow\">Projet</div><h1>" +
     es(p.name) +
     "</h1><p>" +
@@ -675,12 +675,14 @@ function projectEdit() {
     form(
       field("name", "Nom du projet", p.name, "required") +
         field("email", "E-mail du client", p.email, 'required type="email"') +
+        artPicker(p.art) +
         '<div class="rule"></div>' +
         exportLink("/projects/" + p.id + "/export", "Exporter le projet") +
         btn("delete-project", "Supprimer le projet", "trash", "danger"),
     ),
     async (f) => {
       const v = Object.fromEntries(f);
+      const art = String(f.get("art") ?? "");
       if (
         String(v.email).trim() !== p.email &&
         !confirm(
@@ -692,7 +694,10 @@ function projectEdit() {
         if (submit) submit.disabled = false;
         return;
       }
-      await api("/projects/" + p.id, "PATCH", v);
+      await api("/projects/" + p.id, "PATCH", {
+        ...v,
+        art: art === "" ? null : Number(art),
+      });
       dialog.close();
       await openProject(p.id);
       toast("Projet mis à jour.");

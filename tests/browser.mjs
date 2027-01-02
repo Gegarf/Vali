@@ -509,8 +509,55 @@ try {
         const box = element.getBoundingClientRect();
         return [box.width, box.height];
       }),
-    [82, 60],
-    "L'en-tête utilise la même taille d'illustration que la liste des projets",
+    [120, 90],
+    "L'en-tête aligne une illustration agrandie sur le titre du projet",
+  );
+  // Choix de l'illustration dans les paramètres : sauvegardé dans le projet,
+  // partagé par tous les administrateurs, invisible pour le client.
+  await a.locator('[data-action="project-edit"]').click();
+  await a.getByRole("heading", { name: "Paramètres du projet" }).waitFor();
+  assert.equal(await a.locator(".art-picker .art-option").count(), 17);
+  const checkedArt = await a.locator('.art-picker input[name="art"]:checked').getAttribute("value");
+  const chosenIndex = checkedArt === "" ? 0 : (Number(checkedArt) + 1) % 16;
+  await a.locator(".art-options .art-option").nth(chosenIndex).click();
+  await a.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await a.getByText("Projet mis à jour.", { exact: true }).waitFor();
+  const chosenArt = await a
+    .locator(".proj-head-main .proj-art svg")
+    .innerHTML();
+  assert.notEqual(chosenArt, headArt);
+  const stored = await a.request
+    .get(BASE + projectPath)
+    .then((r) => r.json());
+  assert.equal(stored.art, chosenIndex, "L'illustration est sauvegardée dans le projet");
+  await a.reload();
+  await a.locator(".proj-head-main .proj-art svg").waitFor();
+  assert.equal(
+    await a.locator(".proj-head-main .proj-art svg").innerHTML(),
+    chosenArt,
+    "Le choix d'illustration persiste après actualisation",
+  );
+  let quickChosen = "";
+  for (let i = 0; i < 30 && quickChosen !== chosenArt; i++) {
+    quickChosen = await a
+      .locator("#recentList button[aria-current='page'] .proj-art svg")
+      .innerHTML()
+      .catch(() => "");
+    if (quickChosen !== chosenArt) await a.waitForTimeout(100);
+  }
+  assert.equal(
+    quickChosen,
+    chosenArt,
+    "L'accès rapide reprend l'illustration choisie",
+  );
+  await a.locator('[data-action="project-edit"]').click();
+  await a.locator(".art-auto input").check();
+  await a.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await a.getByText("Projet mis à jour.", { exact: true }).waitFor();
+  assert.equal(
+    await a.locator(".proj-head-main .proj-art svg").innerHTML(),
+    headArt,
+    "Le mode automatique retrouve l'illustration dérivée de l'identifiant",
   );
   await a.getByRole("button", { name: "Accès actif", exact: true }).click();
   await a.getByRole("heading", { name: "Accès client" }).waitFor();
@@ -1104,6 +1151,16 @@ try {
     .getByText("Attente retour client", { exact: true })
     .waitFor();
   console.log("Dépôt individuel, aperçu et aperçu d’e-mail : OK");
+  // Illustration définie sur le projet fixture : sauvegardée pour tous les
+  // administrateurs mais jamais exposée au client.
+  const adminSession = await a.request
+    .get(BASE + "/api/session")
+    .then((r) => r.json());
+  const artPatch = await a.request.patch(BASE + "/api/projects/" + p.id, {
+    headers: { "X-CSRF-Token": adminSession.csrf },
+    data: { art: 4 },
+  });
+  assert.equal(artPatch.status(), 200);
   const ctx = await browser.newContext({
     deviceScaleFactor: 2,
     viewport: { width: 1440, height: 950 },
@@ -1133,6 +1190,27 @@ try {
   await c
     .getByRole("heading", { name: "Documents partagés", exact: true })
     .waitFor();
+  assert.equal(
+    await c.locator(".proj-head-main .proj-art").count(),
+    0,
+    "Le client ne doit pas voir l'illustration du projet",
+  );
+  const adminProject = await a.request
+    .get(BASE + "/api/projects/" + p.id)
+    .then((r) => r.json());
+  assert.equal(
+    adminProject.art,
+    4,
+    "L'illustration sauvegardée est partagée entre administrateurs",
+  );
+  const clientProject = await c.request
+    .get(BASE + "/api/projects/" + p.id)
+    .then((r) => r.json());
+  assert.equal(
+    "art" in clientProject,
+    false,
+    "L'API client ne doit pas exposer l'illustration du projet",
+  );
   await c.getByText("2 documents · 1 à valider", { exact: true }).waitFor();
   if (new URL(c.url()).search)
     throw Error("Le retour à l’accueil conserve l’adresse du document");

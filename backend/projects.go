@@ -14,7 +14,7 @@ const projectShareStateSQL = `CASE
  ELSE 'never' END`
 const projectShareReusableSQL = `CASE WHEN p.share_nonce<>'' THEN 1 ELSE 0 END`
 
-const projectSummarySQL = `SELECT p.id,p.name,p.email,p.created_at,p.access_enabled,
+const projectSummarySQL = `SELECT p.id,p.name,p.email,p.created_at,p.access_enabled,p.art,
 ` + projectShareStateSQL + ` AS share_state,
  (SELECT COUNT(*) FROM documents d JOIN phases f ON d.phase_id=f.id WHERE f.project_id=p.id AND p.access_enabled=1 AND NOT ` + reviewLockedSQL + `) AS awaiting_client,
 (SELECT COUNT(*) FROM phases f WHERE f.project_id=p.id) AS phases,
@@ -117,11 +117,12 @@ func (a *App) createProject(w http.ResponseWriter, r *http.Request) any {
 func (a *App) getProject(w http.ResponseWriter, r *http.Request) any {
 	s, p := a.readSession(r), pathID(r)
 	projectAccess(a.db, s, p)
-	project := one(a.db, "SELECT p.id,p.name,p.email,p.created_at,p.access_enabled,"+projectShareStateSQL+" AS share_state,"+projectShareReusableSQL+" AS share_reusable FROM projects p WHERE p.id=?", p)
+	project := one(a.db, "SELECT p.id,p.name,p.email,p.created_at,p.access_enabled,p.art,"+projectShareStateSQL+" AS share_state,"+projectShareReusableSQL+" AS share_reusable FROM projects p WHERE p.id=?", p)
 	if s.Role != "admin" {
 		delete(project, "access_enabled")
 		delete(project, "share_state")
 		delete(project, "share_reusable")
+		delete(project, "art")
 	}
 	phases := list(a.db, "SELECT id,name,position FROM phases WHERE project_id=? ORDER BY position,id", p)
 	summarySQL := docSummarySQL
@@ -165,6 +166,15 @@ func (a *App) patchProject(w http.ResponseWriter, r *http.Request) any {
 			must(err)
 			if changed != 0 {
 				revokeClientAccessPermanently(q, p)
+			}
+		}
+		if v, ok := b["art"]; ok {
+			if v == nil {
+				run(q, "UPDATE projects SET art=NULL WHERE id=?", p)
+			} else if f, ok := v.(float64); !ok || f != float64(int64(f)) || f < 0 || f > 15 {
+				fail(400, "Illustration invalide.")
+			} else {
+				run(q, "UPDATE projects SET art=? WHERE id=?", int64(f), p)
 			}
 		}
 		audit(q, p, s.Name, "Paramètres du projet", "Modifiés par l’administration")

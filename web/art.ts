@@ -466,7 +466,26 @@ const ART = [
   salleAManger,
 ];
 
-type ArtVariant = "row" | "quick";
+const ART_NAMES = [
+  "Salon",
+  "Cuisine",
+  "Chambre",
+  "Salle de bains",
+  "Cabinet médical",
+  "Salle d'attente",
+  "Accueil médical",
+  "Boutique de vêtements",
+  "Magasin d'optique",
+  "Showroom",
+  "Restaurant",
+  "Café",
+  "Bar",
+  "Bureau contemporain",
+  "Hall d'accueil",
+  "Salle à manger",
+] as const;
+
+type ArtVariant = "row" | "quick" | "head" | "pick";
 
 function svgAt(index: number): string {
   return (
@@ -493,6 +512,35 @@ function hashIndex(id: number): number {
   return (h >>> 0) % ART.length;
 }
 
-export function projectArt(id: number, variant: ArtVariant): string {
-  return artAt(hashIndex(id), variant);
+export function projectArt(
+  id: number,
+  variant: ArtVariant,
+  art?: number | null,
+): string {
+  const chosen =
+    typeof art === "number" && Number.isInteger(art) && art >= 0 && art < ART.length
+      ? art
+      : hashIndex(id);
+  return artAt(chosen, variant);
+}
+
+// Sélecteur d'illustration pour les paramètres du projet (admin uniquement) ;
+// le choix est sauvegardé dans le projet, partagé par tous les administrateurs.
+export function artPicker(art: number | null | undefined): string {
+  const current = typeof art === "number" ? art : null;
+  const options = ART_NAMES.map(
+    (name, i) =>
+      `<label class="art-option" title="${name}">` +
+      `<input type="radio" name="art" value="${i}" aria-label="${name}"${current === i ? " checked" : ""}>` +
+      artAt(i, "pick") +
+      "</label>",
+  ).join("");
+  return (
+    `<fieldset class="art-picker">` +
+    "<legend>Illustration du projet</legend>" +
+    '<label class="art-option art-auto">' +
+    `<input type="radio" name="art" value=""${current === null ? " checked" : ""}>` +
+    "<span>Automatique</span></label>" +
+    `<div class="art-options">${options}</div></fieldset>`
+  );
 }

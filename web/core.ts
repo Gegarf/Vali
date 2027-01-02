@@ -544,7 +544,7 @@ function renderRecentProjects() {
       const current =
         (state.view === "project" || state.view === "viewer") &&
         state.project?.id === p.id;
-      return `<button class="nav-btn${current ? " active" : ""}" data-action="open-project" data-id="${p.id}" title="${es(p.name)}" ${current ? 'aria-current="page"' : ""}>${projectArt(p.id, "quick")}<span>${es(p.name)}</span></button>`;
+      return `<button class="nav-btn${current ? " active" : ""}" data-action="open-project" data-id="${p.id}" title="${es(p.name)}" ${current ? 'aria-current="page"' : ""}>${projectArt(p.id, "quick", p.art)}<span>${es(p.name)}</span></button>`;
     })
     .join("");
   const list = $("#recentList");

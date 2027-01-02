@@ -524,7 +524,21 @@ dialog.preview-dialog[open]{display:flex;flex-direction:column}
 .proj-art svg{display:block;width:100%;height:100%}
 .proj-art-row{width:82px;height:60px;border-radius:10px}
 .proj-art-quick{width:28px;height:28px;border-radius:4px}
-.proj-head-main{gap:14px;min-width:0}
+.proj-art-head{width:120px;height:90px;border-radius:12px}
+.proj-art-pick{width:44px;height:33px;border-radius:6px}
+.proj-head-main{gap:14px;min-width:0;align-items:center}
+.art-picker{border:0;padding:0;margin:0;min-width:0}
+.art-picker legend{font-size:13px;font-weight:600;padding:0;margin-bottom:10px}
+.art-options{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin-top:10px}
+.art-option{position:relative;cursor:pointer;line-height:0}
+.art-option input{position:absolute;opacity:0;pointer-events:none}
+.art-option .proj-art{outline:2px solid transparent;outline-offset:2px;border-radius:6px}
+.art-option input:checked+.proj-art{outline-color:var(--green)}
+.art-option input:focus-visible+.proj-art{outline-color:var(--green);outline-style:dashed}
+.art-auto{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.4;cursor:pointer}
+.form .art-auto{flex-direction:row;font-weight:400}
+.form .art-auto input{position:static;opacity:1;pointer-events:auto;width:18px;height:18px;min-height:18px;padding:0;margin:0;flex:none;accent-color:var(--green)}
+@media(max-width:560px){.art-options{grid-template-columns:repeat(4,1fr)}}
 
 /* Listes de projets, phases et PDF : dimensions centralisées. */
 :root{--list-max:1100px;--row-project:90px;--row-compact:60px}
