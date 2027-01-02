@@ -140,9 +140,9 @@ async function checkFeedback(width, storageState) {
     await page.unroute(projectAPI);
     await card.click({ force: true });
     await page
-      .getByRole("button", { name: "Lien de partage", exact: true })
+      .getByRole("button", { name: "Accès actif", exact: true })
       .click({ force: true });
-    const copyLink = page.getByRole("button", {
+    const copyLink = page.locator("dialog").getByRole("button", {
       name: "Copier le lien",
       exact: true,
     });
@@ -153,11 +153,17 @@ async function checkFeedback(width, storageState) {
       });
     });
     await copyLink.click({ force: true });
+    await page.locator("dialog").getByText("Lien copié").waitFor();
+    await page.clock.runFor(2000);
+    await page
+      .locator("dialog")
+      .getByRole("button", { name: "Copier le lien", exact: true })
+      .waitFor();
     await toast
       .getByText("Copié dans le presse-papiers.", { exact: true })
       .waitFor();
     assert.ok(!(await close.isVisible()));
-    await page.clock.runFor(3999);
+    await page.clock.runFor(1999);
     assert.ok(await toast.isVisible());
     await page.clock.runFor(1);
     assert.ok(!(await toast.isVisible()));
@@ -169,7 +175,7 @@ async function checkFeedback(width, storageState) {
           command === "copy" &&
           document.activeElement?.matches("dialog textarea") &&
           document.activeElement.value ===
-            document.querySelector("#shareUrl").textContent;
+            document.querySelector("#shareUrl").value;
       });
       await copyLink.click({ force: true });
       await toast
@@ -323,7 +329,7 @@ try {
     ]);
     if (width <= 560) {
       const actions = await a
-        .locator(".page-head .btn")
+        .locator(".page-head .btn, .page-head .access-badge")
         .evaluateAll((buttons) =>
           buttons.map((btn) => btn.getBoundingClientRect().toJSON()),
         );
@@ -334,12 +340,26 @@ try {
   await a.setViewportSize({ width: 1440, height: 950 });
   if (await a.locator("dialog[open]").count())
     throw Error("Le lien s’affiche à la création du projet");
-  await a.getByRole("button", { name: "Lien de partage", exact: true }).click();
-  await a.getByRole("heading", { name: "Partager le projet" }).waitFor();
-  const initialLink = await a.locator("#shareUrl").innerText();
+  await a.getByRole("button", { name: "Accès actif", exact: true }).click();
+  await a.getByRole("heading", { name: "Accès client" }).waitFor();
+  const initialLink = await a.locator("#shareUrl").inputValue();
+  assert.ok(await a.locator("#shareUrl").evaluate((input) => input.readOnly));
   if (!/\/r\/[A-Za-z0-9_-]{43}$/.test(initialLink))
     throw Error("Lien initial incorrect");
   await a.getByRole("button", { name: "Fermer", exact: true }).click();
+  await a.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (value) => {
+          window.copiedURL = value;
+        },
+      },
+    }),
+  );
+  await a.getByRole("button", { name: "Copier le lien" }).click();
+  await a.getByRole("button", { name: "Lien copié" }).waitFor();
+  assert.equal(await a.evaluate(() => window.copiedURL), initialLink);
+  assert.equal(await a.locator("dialog[open]").count(), 0);
   if (await a.getByRole("heading", { name: "Réception", exact: true }).count())
     throw Error("Phase non sélectionnée créée");
   await a
@@ -380,22 +400,21 @@ try {
     .locator("dialog")
     .getByRole("button", { name: "Ajouter", exact: true })
     .click();
-  await a.getByRole("button", { name: "Lien de partage", exact: true }).click();
+  await a.getByRole("button", { name: "Accès actif", exact: true }).click();
   await a
     .getByRole("button", { name: "Régénérer le lien", exact: true })
     .click();
-  await a
-    .getByRole("heading", { name: "Régénérer le lien de partage" })
-    .waitFor();
+  await a.getByRole("heading", { name: "Régénérer le lien ?" }).waitFor();
   await a
     .locator("dialog")
     .getByRole("button", { name: "Régénérer le lien", exact: true })
     .click();
-  await a.getByRole("heading", { name: "Partager le projet" }).waitFor();
-  const newLink = await a.locator("#shareUrl").innerText();
+  await a.getByRole("heading", { name: "Accès client" }).waitFor();
+  const newLink = await a.locator("#shareUrl").inputValue();
   if (!/\/r\/[A-Za-z0-9_-]{43}$/.test(newLink) || newLink === initialLink)
     throw Error("Lien régénéré incorrect");
   await a.getByRole("button", { name: "Fermer", exact: true }).click();
+  await a.getByRole("button", { name: "Accès actif" }).click();
   await a
     .getByRole("button", { name: "Couper l’accès", exact: true })
     .click();
@@ -406,7 +425,8 @@ try {
     .locator("dialog")
     .getByRole("button", { name: "Annuler", exact: true })
     .click();
-  await a.getByText("Accès client actif", { exact: true }).waitFor();
+  await a.getByRole("button", { name: "Accès actif", exact: true }).waitFor();
+  await a.getByRole("button", { name: "Accès actif" }).click();
   await a
     .getByRole("button", { name: "Couper l’accès", exact: true })
     .click();
@@ -414,12 +434,18 @@ try {
     .locator("dialog")
     .getByRole("button", { name: "Couper l’accès", exact: true })
     .click();
-  await a.getByText("Accès client verrouillé", { exact: true }).waitFor();
+  await a.getByRole("button", { name: "Accès coupé", exact: true }).waitFor();
+  await a.getByRole("button", { name: "Accès coupé" }).click();
   await a
-    .getByRole("button", { name: "Créer un lien de partage", exact: true })
+    .locator("dialog")
+    .getByText(/nouveau lien/)
+    .waitFor();
+  await a
+    .locator("dialog")
+    .getByRole("button", { name: "Rétablir l’accès", exact: true })
     .click();
-  await a.getByRole("heading", { name: "Partager le projet" }).waitFor();
-  if ((await a.locator("#shareUrl").innerText()) === newLink)
+  await a.getByRole("heading", { name: "Accès client" }).waitFor();
+  if ((await a.locator("#shareUrl").inputValue()) === newLink)
     throw Error("Ancien lien réutilisé après révocation");
   await a.getByRole("button", { name: "Fermer", exact: true }).click();
   await a
@@ -1645,7 +1671,7 @@ try {
     .locator(".page-head")
     .getByText("nouvelle-adresse@example.com")
     .waitFor();
-  await a.getByText("Accès client verrouillé", { exact: true }).waitFor();
+  await a.getByRole("button", { name: "Accès coupé", exact: true }).waitFor();
   await a.locator('[data-action="project-edit"]').click();
   await a.getByRole("button", { name: "Supprimer le projet" }).click();
   await a.locator("dialog input[name=confirmation]").fill("SUPPRIMER");

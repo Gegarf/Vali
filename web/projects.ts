@@ -11,6 +11,7 @@ import {
   api,
   btn,
   count,
+  copy,
   date,
   dateOnly,
   dialog,
@@ -296,26 +297,16 @@ function renderProject() {
     es(p.email) +
     " · " +
     count(docs, "document") +
-    "</p>" +
+    '</p></div><div class="row">' +
     (admin
-      ? "<p>" +
-        (p.access_enabled ? "Accès client actif" : "Accès client verrouillé") +
-        "</p>"
-      : "") +
-    '</div><div class="row">' +
-    (admin
-      ? btn(
-          "share",
-          p.access_enabled ? "Lien de partage" : "Créer un lien de partage",
-          "link",
-        ) +
+      ? accessBadge(true) +
+        accessButton() +
         (p.access_enabled
           ? '<a class="btn" target="_blank" rel="noopener" href="/projet?preview=' +
             p.id +
             '">' +
             icon("eye") +
-            " Aperçu client</a>" +
-            btn("revoke-access", "Couper l’accès", "lock")
+            " Aperçu client</a>"
           : "") +
         btn("project-edit", "Paramètres", "settings")
       : "") +
@@ -526,16 +517,105 @@ async function newProject() {
   );
 }
 
-function shareProject(access: { link: string }) {
+function accessBadge(interactive = false) {
+  const active = state.project!.access_enabled;
+  const tag = interactive
+    ? 'button type="button" data-action="client-access" aria-haspopup="dialog"'
+    : "span";
+  return `<${tag} class="pill access-badge ${active ? "enabled" : "disabled"}"><i class="dot"></i>
+    ${active ? "Accès actif" : "Accès coupé"}${interactive ? icon("chevron") + "</button>" : "</span>"}`;
+}
+
+function accessButton() {
+  return state.project!.access_enabled
+    ? btn(
+        "copy-link",
+        "Copier le lien",
+        "copy",
+        "primary",
+        'aria-live="polite"',
+      )
+    : btn(
+        "share",
+        "Rétablir l’accès",
+        "link",
+        "primary",
+        'title="Créer un nouveau lien de partage"',
+      );
+}
+
+function accessModal(link?: string) {
+  const details = link
+    ? `<p>Ce lien privé reste valable jusqu’à la coupure de l’accès ou la régénération du lien.</p>
+       <input aria-label="Lien client" class="linkbox" id="shareUrl" readonly value="${es(link)}">
+       ${accessButton()}
+       <div class="rule"></div>
+       ${btn("regenerate-link", "Régénérer le lien", "refresh")}
+       <small>En cas de lien diffusé par erreur</small>
+       ${btn("revoke-access", "Couper l’accès", "lock", "danger")}`
+    : `<p>Le client ne peut plus accéder à ce projet. Rétablir l’accès crée un nouveau lien à lui transmettre.</p>
+       ${accessButton()}${btn("regenerate-link", "Régénérer le lien", "refresh")}`;
   modal(
-    "Partager le projet",
-    '<div class="stack"><p>Ce lien privé reste valable jusqu’à ce que vous verrouilliez ou régénériez l’accès.</p><div class="eyebrow">Lien client</div><div class="linkbox" id="shareUrl">' +
-      es(access.link) +
-      "</div>" +
-      btn("copy-link", "Copier le lien", "copy", "primary") +
-      btn("regenerate-link", "Régénérer le lien", "refresh") +
-      "</div>",
+    "Accès client",
+    `<div class="stack client-access">${accessBadge()}${details}</div>`,
   );
+}
+
+async function shareProject(button: HTMLButtonElement) {
+  const project = state.project!;
+  const action = button.dataset.action;
+  if (action === "client-access" && !project.access_enabled) {
+    accessModal();
+    return;
+  }
+  button.disabled = true;
+  try {
+    let link: string;
+    if (button.closest("dialog") && action === "copy-link") {
+      link = ($("#shareUrl") as HTMLInputElement).value;
+    } else {
+      const path = "/projects/" + project.id;
+      // /share-link also reactivates access. Check for revocation in another tab first.
+      if (action !== "share") {
+        const current = await api<Project>(path);
+        if (!button.isConnected || dialog.open) return;
+        if (!current.access_enabled) {
+          state.project = current;
+          renderProject();
+          accessModal();
+          return;
+        }
+      }
+      const result = await api<{ link: string }>(
+        path + "/share-link",
+        "POST",
+        {},
+      );
+      if (!button.isConnected || state.project !== project) return;
+      link = result.link;
+      if (action === "share") {
+        dialog.close();
+        await openProject(project.id);
+        if (
+          state.view === "project" &&
+          state.project?.id === project.id &&
+          state.project.access_enabled
+        )
+          accessModal(link);
+        return;
+      }
+    }
+    if (action === "client-access") {
+      if (!dialog.open) accessModal(link);
+    } else if (await copy(link)) {
+      button.innerHTML = icon("check") + "<span>Lien copié</span>";
+      setTimeout(() => {
+        button.innerHTML = icon("copy") + "<span>Copier le lien</span>";
+      }, 2000);
+    }
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function projectEdit() {
@@ -570,9 +650,7 @@ function projectEdit() {
 
 function manageClientAccess(regenerate: boolean) {
   const p = state.project!;
-  const title = regenerate
-    ? "Régénérer le lien de partage"
-    : "Couper l’accès client";
+  const title = regenerate ? "Régénérer le lien ?" : "Couper l’accès client ?";
   modal(
     title,
     form(
@@ -584,8 +662,8 @@ function manageClientAccess(regenerate: boolean) {
         es(p.email) +
         '</p></div></div><div class="warning"><strong>Tous les liens et sessions du client seront immédiatement invalidés.</strong><p>' +
         (regenerate
-          ? "Un nouveau lien privé sera créé. Vous pourrez le transmettre au client."
-          : "Le client perdra l’accès à son projet. Pour le rétablir, créez un nouveau lien de partage.") +
+          ? "L’ancien lien deviendra définitivement inutilisable. Vous devrez communiquer le nouveau lien au client."
+          : "Le client ne pourra plus accéder à ce projet. Vous pourrez rétablir l’accès ultérieurement.") +
         "</p></div>",
       regenerate ? "Régénérer le lien" : "Couper l’accès",
     ),
@@ -599,8 +677,9 @@ function manageClientAccess(regenerate: boolean) {
       );
       dialog.close();
       await openProject(p.id);
-      if (regenerate) shareProject(result);
-      else toast("Accès client verrouillé.");
+      if (state.view !== "project" || state.project?.id !== p.id) return;
+      if (regenerate) accessModal(result.link);
+      else toast("Accès coupé.");
     },
   );
   const submit = dialog.querySelector<HTMLButtonElement>('[type="submit"]')!;

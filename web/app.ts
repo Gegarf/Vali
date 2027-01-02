@@ -21,7 +21,6 @@ import {
   app,
   brand,
   clientPage,
-  copy,
   downloadExport,
   dialog,
   endSession,
@@ -320,21 +319,10 @@ async function action(el: HTMLElement & { disabled?: boolean }) {
     case "leave-preview":
       location.href = "/";
       break;
-    case "share": {
-      const p = state.project!;
-      const result = await api<{ link: string }>(
-        "/projects/" + p.id + "/share-link",
-        "POST",
-        {},
-      );
-      if (state.project?.id === p.id && state.view === "project") {
-        await openProject(p.id);
-        shareProject(result);
-      }
-      break;
-    }
+    case "client-access":
+    case "share":
     case "copy-link":
-      await copy($("#shareUrl").textContent || "");
+      await shareProject(el as HTMLButtonElement);
       break;
     case "download-export":
       await downloadExport(el as HTMLAnchorElement);

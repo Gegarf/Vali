@@ -326,6 +326,7 @@ async function copy(txt: string) {
   }
   if (copied) toast("Copié dans le presse-papiers.");
   else window.prompt("Copiez ce texte :", txt);
+  return copied;
 }
 
 const pendingExports = new Set<string>();
