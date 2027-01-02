@@ -12,10 +12,12 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"mime"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -40,6 +42,39 @@ type App struct {
 	downloads  map[string]preparedDownload
 }
 type jsonHandler func(http.ResponseWriter, *http.Request) any
+
+// gzippedAssets indexe les ressources dont le build a généré un voisin .gz,
+// avec le type de contenu de la ressource d'origine. La compression est
+// faite à la construction ; le serveur ne fait que lire les octets embarqués.
+func gzippedAssets(web fs.FS) map[string]string {
+	out := map[string]string{}
+	_ = fs.WalkDir(web, ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(name, ".gz") {
+			return nil
+		}
+		original := strings.TrimSuffix(name, ".gz")
+		typ := mime.TypeByExtension(path.Ext(original))
+		if typ == "" {
+			if data, err := fs.ReadFile(web, original); err == nil {
+				typ = http.DetectContentType(data)
+			}
+		}
+		out[original] = typ
+		return nil
+	})
+	return out
+}
+
+// hashedAsset reports whether the build fingerprinted the file name
+// (assets/index-<hash>.js|css), making a long immutable cache safe.
+func hashedAsset(name string) bool {
+	base := path.Base(name)
+	ext := path.Ext(base)
+	if ext != ".js" && ext != ".css" || !strings.HasPrefix(base, "index-") {
+		return false
+	}
+	return len(strings.TrimSuffix(strings.TrimPrefix(base, "index-"), ext)) >= 8
+}
 
 func ok() Row { return Row{"ok": true} }
 
@@ -214,13 +249,15 @@ func (a *App) handler() http.Handler {
 	m.HandleFunc("GET /projets/{id}", serveIndex)
 	m.HandleFunc("GET /documents/{id}", serveIndex)
 	m.HandleFunc("GET /r/{token}", a.redeemClientLink)
+	compressed := gzippedAssets(web)
 	assets := http.FileServer(http.FS(web))
 	m.HandleFunc("GET /assets/", func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/") {
 			http.NotFound(w, r)
 			return
 		}
-		f, err := web.Open(strings.TrimPrefix(r.URL.Path, "/"))
+		name := strings.TrimPrefix(r.URL.Path, "/")
+		f, err := web.Open(name)
 		if err != nil {
 			http.NotFound(w, r)
 			return
@@ -231,7 +268,29 @@ func (a *App) handler() http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Cache-Control", "public, max-age=3600")
+		// Les fichiers empreintés par le build sont immuables ; les autres
+		// (logo, polices, vendor) restent revalidés toutes les heures.
+		if hashedAsset(name) {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "public, max-age=3600")
+		}
+		w.Header().Add("Vary", "Accept-Encoding")
+		if r.Method == http.MethodGet && r.Header.Get("Range") == "" &&
+			strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			if typ, ok := compressed[name]; ok {
+				gz, err := web.Open(name + ".gz")
+				if err == nil {
+					defer gz.Close()
+					stat, _ := gz.Stat()
+					w.Header().Set("Content-Type", typ)
+					w.Header().Set("Content-Encoding", "gzip")
+					w.Header().Set("Content-Length", strconv.FormatInt(stat.Size(), 10))
+					_, _ = io.Copy(w, gz)
+					return
+				}
+			}
+		}
 		assets.ServeHTTP(w, r)
 	})
 	return a.recoverHTTP(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
